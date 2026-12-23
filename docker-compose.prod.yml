@@ -63,3 +63,9 @@ services:
 
 volumes:
   mysql-data:
+
+# GSMSV VM은 MTU가 1400이다. Docker 기본값(1500)을 쓰면 컨테이너에서 외부로 보내는 요청이 응답 없이 실패한다.
+networks:
+  default:
+    driver_opts:
+      com.docker.network.driver.mtu: "1400"
