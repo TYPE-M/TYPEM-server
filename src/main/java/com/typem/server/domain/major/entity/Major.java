@@ -42,6 +42,10 @@ public class Major extends BaseEntity {
     @Column(length = 500)
     private String description;
 
+    /** 하는 일을 자세히 쓴 글. 아직 정해지지 않았으면 null이다. */
+    @Column(length = 1000)
+    private String detail;
+
     /** 선배 조언. 아직 받지 못했으면 null이다. */
     @Column(columnDefinition = "TEXT")
     private String seniorAdvice;
