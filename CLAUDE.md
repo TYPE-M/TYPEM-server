@@ -12,7 +12,7 @@ Spring Boot 4는 Jackson 3을 쓴다. `ObjectMapper`는 `tools.jackson.databind`
 
 ```
 com.typem.server
-├── domain/{auth,user,test,result,major,roadmap,admin}
+├── domain/{auth,user,test,result,major,roadmap,admin,ai}
 │   └── controller, service, repository, entity, dto
 └── global
     ├── config      설정 (경로 접두사, Swagger, JPA, AppProperties)
@@ -42,6 +42,7 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew`를 쓴다.
 - 엔티티를 추가하거나 바꾸면 `src/main/resources/db/migration`에 `V번호__설명.sql`도 추가한다. 이미 배포한 파일은 고치지 않는다. 테스트는 H2로 돌아가 빠뜨려도 통과하므로 로컬 서버를 실행해 확인한다.
 - `/api/v1`은 `domain` 패키지의 컨트롤러에 자동으로 붙는다. 매핑에 직접 쓰지 않는다.
 - `SecurityConfig`에 공개로 적지 않은 경로는 로그인이 필요하다.
+- AI 서버는 `AiClient`로만 부르고, 트랜잭션 안에서 부르지 않는다. 실패하면 기본 문항과 기본 문구를 쓴다.
 - 설정 값은 `application.yml`과 `AppProperties`로 읽는다. 환경 변수를 추가하면 `.env.example`, `application-test.yml`, README의 표도 고친다.
 
 ## 배포

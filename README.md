@@ -148,7 +148,8 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew`를 씁니다.
 | `DATAGSM_CLIENT_SECRET` | DataGSM OAuth 클라이언트 시크릿 | `발급받은-클라이언트-시크릿` |
 | `DATAGSM_REDIRECT_URI` | DataGSM 로그인 후 돌아올 주소 | `DataGSM에-등록한-주소` |
 | `DATAGSM_ADMIN_REDIRECT_URI` | 관리자 웹에서 DataGSM 로그인 후 돌아올 주소 (비워 두면 관리자 웹 로그인만 안 됨) | `DataGSM에-등록한-주소` |
-| `LLM_API_KEY` | LLM API 키 | `발급받은-API-키` |
+| `AI_SERVER_URL` | AI 서버(TYPEM-ai) 주소. 비워 두면 기본 문항과 기본 추천 이유만 씀. 학교 서버에서는 compose가 정함 | `http://localhost:8000` |
+| `AI_SERVER_KEY` | AI 서버와 함께 쓰는 키 | `긴-무작위-문자열` |
 | `FRONTEND_URL` | CORS로 허용할 프론트 주소 (끝에 `/` 없이) | `http://localhost:3000` |
 
 ## 폴더 구조
@@ -180,7 +181,8 @@ TYPEM-server
 │   │   │   │   ├── result   검사 결과
 │   │   │   │   ├── major    전공
 │   │   │   │   ├── roadmap  로드맵
-│   │   │   │   └── admin    관리자
+│   │   │   │   ├── admin    관리자
+│   │   │   │   └── ai       AI 서버 호출
 │   │   │   ├── global
 │   │   │   │   ├── config     경로 접두사, Swagger, JPA, 환경 변수
 │   │   │   │   ├── entity     BaseEntity

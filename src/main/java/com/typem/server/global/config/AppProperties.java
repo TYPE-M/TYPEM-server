@@ -14,7 +14,7 @@ public record AppProperties(
         @NotBlank String frontendUrl,
         @NotNull @Valid Jwt jwt,
         @NotNull DataGsm datagsm,
-        @NotNull Llm llm) {
+        @NotNull Ai ai) {
 
     public record Jwt(
             @NotNull @Size(min = 32, message = "JWT_SECRET은 32자 이상이어야 합니다") String secret) {}
@@ -22,5 +22,10 @@ public record AppProperties(
     public record DataGsm(
             String clientId, String clientSecret, String redirectUri, String adminRedirectUri) {}
 
-    public record Llm(String apiKey) {}
+    /**
+     * AI 서버(TYPEM-ai). 하나라도 비어 있으면 AI를 쓰지 않는다.
+     *
+     * @param key AI 서버의 AI_SERVER_KEY와 같은 값
+     */
+    public record Ai(String url, String key) {}
 }

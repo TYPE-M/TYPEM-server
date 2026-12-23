@@ -1,5 +1,5 @@
 # 서버(VM)용 설정. scripts/deploy.sh가 실행한다. 비밀 값은 VM의 ~/typem/.env에서 읽는다.
-# 메모리 제한은 RAM 4GB VM 기준이다. (서버 1.5GB + MySQL 1.25GB, 나머지는 OS와 Docker)
+# 메모리 제한은 RAM 4GB VM 기준이다. (서버 1.5GB + MySQL 1.25GB + AI 128MB, 나머지는 OS와 Docker)
 name: typem
 
 x-logging: &logging
@@ -31,9 +31,25 @@ services:
       DATAGSM_CLIENT_SECRET: ${DATAGSM_CLIENT_SECRET?.env에 DATAGSM_CLIENT_SECRET이 없습니다}
       DATAGSM_REDIRECT_URI: ${DATAGSM_REDIRECT_URI?.env에 DATAGSM_REDIRECT_URI가 없습니다}
       DATAGSM_ADMIN_REDIRECT_URI: ${DATAGSM_ADMIN_REDIRECT_URI:-}
-      LLM_API_KEY: ${LLM_API_KEY?.env에 LLM_API_KEY가 없습니다}
+      # 키가 비어 있거나 ai가 꺼져 있으면 기본 문항과 기본 추천 이유를 쓴다.
+      AI_SERVER_URL: http://ai:8000
+      AI_SERVER_KEY: ${AI_SERVER_KEY:-}
       FRONTEND_URL: ${FRONTEND_URL:?.env에 FRONTEND_URL이 없습니다}
     mem_limit: 1536m
+    logging: *logging
+
+  # AI 서버(TYPEM-ai). 없어도 서비스가 돌아가므로 server와 함께 켜지 않고, deploy.sh가 따로 켠다.
+  ai:
+    image: ${AI_IMAGE:-ghcr.io/type-m/typem-ai:latest}
+    profiles: [ai]
+    restart: unless-stopped
+    # 포트를 열지 않는다. 같은 compose 안의 server만 접속할 수 있다.
+    environment:
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      CLOUDFLARE_MODEL: ${CLOUDFLARE_MODEL:-}
+      AI_SERVER_KEY: ${AI_SERVER_KEY:-}
+    mem_limit: 128m
     logging: *logging
 
   mysql:
