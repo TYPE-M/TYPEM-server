@@ -1,5 +1,7 @@
 package com.typem.server.domain.result.service;
 
+import com.typem.server.domain.ai.dto.AiDraft;
+import com.typem.server.domain.ai.dto.AiReasonRequest;
 import com.typem.server.domain.major.entity.Major;
 import com.typem.server.domain.result.dto.MyResultsResponse;
 import com.typem.server.domain.result.dto.ResultResponse;
@@ -23,6 +25,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,11 +45,34 @@ public class ResultService {
     private final Clock clock;
 
     /**
+     * 추천 이유를 AI로 쓸 수 있으면 AI 서버에 보낼 요청을 준다. 저장하지는 않는다.
+     *
+     * <p>이미 결과가 있거나 끝나지 않은 검사면 비어 있다. 에러는 {@link #complete}가 준다.
+     */
+    @Transactional(readOnly = true)
+    public Optional<AiReasonRequest> findAiReason(String testId) {
+        if (resultRepository.existsByTestId(testId)) {
+            return Optional.empty();
+        }
+        TestQuestions questions = findQuestions(testId);
+        if (!scoreCalculator.isFinished(questions.majorAnswers())) {
+            return Optional.empty();
+        }
+        String topId = scoreCalculator.rankScored(questions.majorAnswers()).getFirst().majorId();
+        return aiRequest(findMajors(questions).get(topId), questions);
+    }
+
+    public ResultResponse complete(String testId, Long userId) {
+        return complete(testId, userId, null);
+    }
+
+    /**
      * 결과를 만든다. 이미 있으면 그 결과를 준다.
      *
      * @param userId 로그인하지 않았으면 null
+     * @param draft AI가 미리 쓴 추천 이유. 없으면 null이고 기본 문구를 쓴다.
      */
-    public ResultResponse complete(String testId, Long userId) {
+    public ResultResponse complete(String testId, Long userId, AiDraft<AiReasonRequest> draft) {
         AptitudeTest test =
                 testRepository
                         .findByIdForUpdate(testId)
@@ -54,7 +80,7 @@ public class ResultService {
         Result result =
                 resultRepository
                         .findWithScoresByTestId(test.getId())
-                        .orElseGet(() -> resultRepository.save(createResult(test)));
+                        .orElseGet(() -> resultRepository.save(createResult(test, draft)));
         if (userId != null) {
             assignOwner(userId, List.of(testId));
         }
@@ -101,26 +127,43 @@ public class ResultService {
                 userRepository.getReferenceById(userId), testIds, LocalDateTime.now(clock));
     }
 
-    private Result createResult(AptitudeTest test) {
-        TestQuestions questions =
-                new TestQuestions(testQuestionRepository.findAllInTest(test.getId()));
+    private Result createResult(AptitudeTest test, AiDraft<AiReasonRequest> draft) {
+        TestQuestions questions = findQuestions(test.getId());
         if (!scoreCalculator.isFinished(questions.majorAnswers())) {
             throw new BusinessException(ErrorCode.TEST_NOT_FINISHED);
         }
-        List<TestQuestion> answered = questions.answeredMajorQuestions();
-        Map<String, Major> majors =
-                answered.stream()
-                        .map(TestQuestion::getMajor)
-                        .collect(
-                                Collectors.toMap(
-                                        Major::getId, major -> major, (first, second) -> first));
+        Map<String, Major> majors = findMajors(questions);
 
         List<ResultScore> scores = new ArrayList<>();
         for (MajorScore score : scoreCalculator.rankScored(questions.majorAnswers())) {
             scores.add(
                     new ResultScore(majors.get(score.majorId()), score.fit(), scores.size() + 1));
         }
-        String reason = reasonWriter.write(scores.getFirst().getMajor(), answered);
-        return Result.create(test, scores, reason);
+        return Result.create(
+                test, scores, writeReason(scores.getFirst().getMajor(), questions, draft));
+    }
+
+    private String writeReason(Major top, TestQuestions questions, AiDraft<AiReasonRequest> draft) {
+        // AI를 기다리는 동안 답이 바뀌었으면 만들어 둔 이유를 버린다.
+        if (draft != null && aiRequest(top, questions).filter(draft::matches).isPresent()) {
+            return draft.text();
+        }
+        return reasonWriter.write(top, questions.answeredMajorQuestions());
+    }
+
+    private static Optional<AiReasonRequest> aiRequest(Major top, TestQuestions questions) {
+        return top.getDescription() == null
+                ? Optional.empty()
+                : Optional.of(AiReasonRequest.of(top, questions));
+    }
+
+    private TestQuestions findQuestions(String testId) {
+        return new TestQuestions(testQuestionRepository.findAllInTest(testId));
+    }
+
+    private static Map<String, Major> findMajors(TestQuestions questions) {
+        return questions.answeredMajorQuestions().stream()
+                .map(TestQuestion::getMajor)
+                .collect(Collectors.toMap(Major::getId, major -> major, (first, second) -> first));
     }
 }
