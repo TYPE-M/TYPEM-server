@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -121,7 +122,7 @@ class AuthApiTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/auth/datagsm/callback"})
+    @ValueSource(strings = {"/auth/datagsm/callback", "/auth/refresh"})
     @DisplayName("필수 값이 없으면 400을 준다")
     void blankRequest(String path) throws Exception {
         send(path, "{}", null)
@@ -145,6 +146,63 @@ class AuthApiTest {
                         LocalDateTime.now().plusDays(14));
     }
 
+    @Test
+    @DisplayName("refresh하면 새 토큰을 주고 예전 토큰은 못 쓴다")
+    void refresh() throws Exception {
+        givenAccount("김학생", 1);
+        String oldToken = JsonPath.read(body(login()), "$.refreshToken");
+
+        String refreshed = body(refresh(oldToken).andExpect(status().isOk()));
+        String newToken = JsonPath.read(refreshed, "$.refreshToken");
+        String accessToken = JsonPath.read(refreshed, "$.accessToken");
+
+        assertThat(newToken).isNotEqualTo(oldToken);
+        assertInvalidRefreshToken(oldToken);
+        mockMvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+        refresh(newToken).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("만료됐거나 없는 refresh 토큰이면 401을 준다")
+    void expiredRefreshToken() throws Exception {
+        User user = userRepository.save(User.create(ACCOUNT_ID, "김학생", 1));
+        refreshTokenRepository.save(
+                RefreshToken.create(
+                        user, SecureTokens.sha256("expired"), LocalDateTime.now().minusSeconds(1)));
+
+        assertInvalidRefreshToken("expired");
+        assertInvalidRefreshToken("unknown");
+    }
+
+    @Test
+    @DisplayName("로그아웃하면 그 refresh 토큰은 못 쓴다")
+    void logout() throws Exception {
+        givenAccount("김학생", 1);
+        String tokens = body(login());
+        String refreshToken = JsonPath.read(tokens, "$.refreshToken");
+
+        logout(refreshToken, JsonPath.read(tokens, "$.accessToken"))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        assertInvalidRefreshToken(refreshToken);
+    }
+
+    @Test
+    @DisplayName("다른 사용자의 refresh 토큰은 폐기되지 않는다")
+    void logoutWithOthersToken() throws Exception {
+        givenAccount("김학생", 1);
+        String victimToken = JsonPath.read(body(login()), "$.refreshToken");
+        given(dataGsmLoginClient.fetchAccount("code"))
+                .willReturn(new DataGsmAccount(ACCOUNT_ID + 1, "다른 학생", 1));
+        String accessToken = JsonPath.read(body(login()), "$.accessToken");
+
+        logout(victimToken, accessToken).andExpect(status().isNoContent());
+
+        refresh(victimToken).andExpect(status().isOk());
+    }
+
     private void givenAccount(String name, Integer grade) {
         given(dataGsmLoginClient.fetchAccount("code"))
                 .willReturn(new DataGsmAccount(ACCOUNT_ID, name, grade));
@@ -157,6 +215,20 @@ class AuthApiTest {
 
     private ResultActions login() throws Exception {
         return send("/auth/datagsm/callback", "{\"code\":\"code\"}", null);
+    }
+
+    private ResultActions refresh(String refreshToken) throws Exception {
+        return send("/auth/refresh", "{\"refreshToken\":\"" + refreshToken + "\"}", null);
+    }
+
+    private ResultActions logout(String refreshToken, String accessToken) throws Exception {
+        return send("/auth/logout", "{\"refreshToken\":\"" + refreshToken + "\"}", accessToken);
+    }
+
+    private void assertInvalidRefreshToken(String refreshToken) throws Exception {
+        refresh(refreshToken)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
     }
 
     private ResultActions send(String path, String json, String accessToken) throws Exception {

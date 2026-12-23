@@ -57,11 +57,9 @@ class SecurityConfigTest {
     }
 
     @Test
-    @DisplayName("로그아웃은 로그인한 사용자만 할 수 있다")
+    @DisplayName("로그아웃은 로그인하지 않으면 401을 준다")
     void logout() throws Exception {
         mockMvc.perform(post("/api/v1/auth/logout")).andExpect(status().isUnauthorized());
-        mockMvc.perform(post("/api/v1/auth/logout").with(user("student")))
-                .andExpect(status().isOk());
     }
 
     @Test

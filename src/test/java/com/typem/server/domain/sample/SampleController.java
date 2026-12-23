@@ -21,11 +21,6 @@ class SampleController {
         return "ok";
     }
 
-    @PostMapping("/auth/logout")
-    String logout() {
-        return "ok";
-    }
-
     @PostMapping("/tests/sample")
     String validate(@Valid @RequestBody SampleRequest request) {
         return request.name();
