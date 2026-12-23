@@ -18,6 +18,7 @@ public enum ErrorCode {
     MAJOR_NOT_FOUND(HttpStatus.NOT_FOUND, "전공을 찾을 수 없습니다."),
     TEST_NOT_FOUND(HttpStatus.NOT_FOUND, "검사를 찾을 수 없습니다."),
     RESULT_NOT_FOUND(HttpStatus.NOT_FOUND, "결과를 찾을 수 없습니다."),
+    ROADMAP_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "로드맵 항목을 찾을 수 없습니다."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
     CONFLICT(HttpStatus.CONFLICT, "지금 상태에서는 처리할 수 없는 요청입니다."),
     TYPE_ANSWER_LOCKED(HttpStatus.CONFLICT, "세부 검사가 시작되어 성향 답을 바꿀 수 없습니다."),
