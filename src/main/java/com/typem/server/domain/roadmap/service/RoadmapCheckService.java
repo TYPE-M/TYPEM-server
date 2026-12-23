@@ -2,6 +2,7 @@ package com.typem.server.domain.roadmap.service;
 
 import com.typem.server.domain.major.repository.MajorRepository;
 import com.typem.server.domain.roadmap.dto.RoadmapCheckResponse;
+import com.typem.server.domain.roadmap.dto.RoadmapProgressResponse;
 import com.typem.server.domain.roadmap.entity.RoadmapCheck;
 import com.typem.server.domain.roadmap.entity.RoadmapItem;
 import com.typem.server.domain.roadmap.repository.RoadmapCheckRepository;
@@ -10,6 +11,7 @@ import com.typem.server.domain.user.entity.User;
 import com.typem.server.domain.user.repository.UserRepository;
 import com.typem.server.global.exception.BusinessException;
 import com.typem.server.global.exception.ErrorCode;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +25,16 @@ public class RoadmapCheckService {
     private final RoadmapItemRepository roadmapItemRepository;
     private final MajorRepository majorRepository;
     private final UserRepository userRepository;
+
+    public RoadmapProgressResponse getProgress(Long userId, String majorId) {
+        validateMajor(majorId);
+        List<String> checkedItemIds = roadmapCheckRepository.findCheckedItemIds(userId, majorId);
+        return new RoadmapProgressResponse(
+                majorId,
+                checkedItemIds.size(),
+                roadmapItemRepository.countByStageMajorId(majorId),
+                checkedItemIds);
+    }
 
     /** 항목을 체크하거나 해제한다. 이미 그 상태면 아무것도 바꾸지 않는다. */
     @Transactional

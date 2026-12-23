@@ -2,12 +2,14 @@ package com.typem.server.domain.roadmap.controller;
 
 import com.typem.server.domain.roadmap.dto.RoadmapCheckRequest;
 import com.typem.server.domain.roadmap.dto.RoadmapCheckResponse;
+import com.typem.server.domain.roadmap.dto.RoadmapProgressResponse;
 import com.typem.server.domain.roadmap.service.RoadmapCheckService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,6 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class MyRoadmapController {
 
     private final RoadmapCheckService roadmapCheckService;
+
+    @Operation(summary = "전공 로드맵 진행 상황 조회", description = "체크한 항목을 로드맵 순서대로 준다.")
+    @GetMapping("/{majorId}/progress")
+    public RoadmapProgressResponse getProgress(
+            @AuthenticationPrincipal Long userId, @PathVariable String majorId) {
+        return roadmapCheckService.getProgress(userId, majorId);
+    }
 
     @Operation(
             summary = "로드맵 항목 체크",

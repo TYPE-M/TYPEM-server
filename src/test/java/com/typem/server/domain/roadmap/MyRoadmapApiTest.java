@@ -1,6 +1,8 @@
 package com.typem.server.domain.roadmap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,6 +11,7 @@ import com.typem.server.domain.user.entity.User;
 import com.typem.server.domain.user.repository.UserRepository;
 import com.typem.server.global.security.JwtProvider;
 import jakarta.persistence.EntityManager;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -66,6 +69,7 @@ class MyRoadmapApiTest {
         check(me, "backend", "be-1-1", false)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.doneCount").value(1));
+        progress(me, "backend").andExpect(jsonPath("$.checkedItemIds", contains("be-1-2")));
     }
 
     @Test
@@ -87,8 +91,29 @@ class MyRoadmapApiTest {
     }
 
     @Test
+    @DisplayName("진행 상황은 체크한 항목을 로드맵 순서대로 준다")
+    void progress() throws Exception {
+        for (String itemId : List.of("be-2-1", "be-1-3", "be-6-4", "be-1-1")) {
+            check(me, "backend", itemId, true).andExpect(status().isOk());
+        }
+        check(me, "frontend", "fe-1-1", true).andExpect(status().isOk());
+
+        progress(me, "backend")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$.majorId").value("backend"))
+                .andExpect(jsonPath("$.doneCount").value(4))
+                .andExpect(jsonPath("$.totalCount").value(24))
+                .andExpect(
+                        jsonPath(
+                                "$.checkedItemIds",
+                                contains("be-1-1", "be-1-3", "be-2-1", "be-6-4")));
+    }
+
+    @Test
     @DisplayName("없는 전공은 MAJOR_NOT_FOUND, 없거나 다른 전공의 항목은 ROADMAP_ITEM_NOT_FOUND")
     void notFound() throws Exception {
+        assertNotFound(progress(me, "unknown"), "MAJOR_NOT_FOUND");
         assertNotFound(check(me, "unknown", "be-1-1", true), "MAJOR_NOT_FOUND");
         for (boolean done : new boolean[] {true, false}) {
             assertNotFound(check(me, "backend", "be-9-9", done), "ROADMAP_ITEM_NOT_FOUND");
@@ -107,16 +132,22 @@ class MyRoadmapApiTest {
     }
 
     @Test
-    @DisplayName("로그인하지 않으면 401을 준다")
+    @DisplayName("로그인하지 않으면 모두 401을 준다")
     void withoutLogin() throws Exception {
-        check(null, "backend", "be-1-1", true)
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        for (ResultActions actions :
+                List.of(progress(null, "backend"), check(null, "backend", "be-1-1", true))) {
+            actions.andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        }
     }
 
     private int countChecks() {
         entityManager.flush();
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM roadmap_checks", Integer.class);
+    }
+
+    private ResultActions progress(User user, String majorId) throws Exception {
+        return perform(get("/api/v1/users/me/roadmaps/" + majorId + "/progress"), user);
     }
 
     private ResultActions check(User user, String majorId, String itemId, boolean done)
