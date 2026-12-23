@@ -45,13 +45,15 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew`를 쓴다.
 
 ## Git 규칙
 
-- 브랜치: `master`(출시), `develop`(개발), `feature/기능명`, `release/버전`, `hotfix/내용`
-- 작업은 `develop`에서 분기하고 `develop`으로 PR을 보낸다. `hotfix`만 `master`에서 분기한다.
-- PR 제목: `[feat] 작업 내용`
+- 브랜치: `master`(출시), `develop`(개발), `feature/기능명`, `fix/내용`, `refactor/내용`, `chore/내용`, `release/버전`, `hotfix/내용`
+- 브랜치와 PR이 필요한 것: API와 기능 개발, 버그와 오류 수정, 리팩토링, DB 변경, 빌드와 CI/CD 설정. `develop`에서 분기하고 `develop`으로 PR을 보낸다. `hotfix`만 `master`에서 분기한다.
+- `develop`에 바로 커밋하는 것: README와 docs 같은 문서, 이슈와 PR 템플릿, 라벨 설정, CLAUDE.md와 스킬
+- 둘이 섞여 있으면 브랜치를 만들고, 헷갈리면 사용자에게 물어본다.
+- 이슈와 PR 제목: `[feat] 작업 내용`. 라벨은 `label.yml`이 제목의 타입을 보고 붙인다. (feat → enhancement, fix → bug, docs → documentation, refactor·test·chore → 같은 이름, style → 없음)
 - 커밋: `feat: 작업 내용`. 타입은 feat, fix, refactor, style, docs, test, chore
 
 ## 금지
 
 - 비밀 값을 코드, 설정 파일, 문서에 적기. `.env`에만 둔다.
 - 사용자가 말하지 않았는데 커밋하거나 푸시하기
-- `master`와 `develop`에 직접 푸시하기
+- `master`에 직접 푸시하기. `develop`은 위에서 정한 것만 바로 커밋한다.

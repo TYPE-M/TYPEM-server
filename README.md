@@ -167,10 +167,12 @@ TYPEM-server
 ├── .claude                  Claude Code 팀 공용 설정
 │   ├── agents               코드 리뷰어
 │   ├── hooks                작업이 끝나면 포맷을 맞추는 훅
-│   ├── skills               new-api, commit, pr
+│   ├── skills               new-api, commit, issue, pr
 │   └── settings.json
 ├── .github
+│   ├── ISSUE_TEMPLATE       이슈 양식
 │   ├── workflows/ci.yml     PR 검사
+│   ├── workflows/label.yml  이슈와 PR 라벨 자동 설정
 │   └── pull_request_template.md
 ├── config/checkstyle        Checkstyle 규칙
 ├── gradle/wrapper
@@ -211,18 +213,30 @@ TYPEM-server
 |---|---|---|
 | `master` | 라이브 서버에 출시되는 브랜치 | - |
 | `develop` | 다음 출시 버전을 개발하는 브랜치 | - |
-| `feature/기능명` | 기능 개발 | `develop` |
+| `feature/기능명` | 기능 개발, DB 변경 | `develop` |
+| `fix/내용` | 버그와 오류 수정 | `develop` |
+| `refactor/내용` | 리팩토링 | `develop` |
+| `chore/내용` | 빌드, CI/CD 설정 | `develop` |
 | `release/버전` | 출시 준비 | `develop` |
 | `hotfix/내용` | 출시된 버전의 버그 수정 | `master` |
 
-- 작업은 `develop`에서 분기합니다. 예: `feature/datagsm-login`
-- PR은 `develop`으로 보냅니다. `hotfix`만 예외입니다.
-- `master`와 `develop`에 직접 푸시하지 않습니다.
+작업 종류에 따라 PR이 필요한지 달라집니다.
+
+| 방법 | 작업 |
+|---|---|
+| 브랜치를 만들고 `develop`으로 PR | API와 기능 개발, 버그와 오류 수정, 리팩토링, DB 변경, 빌드와 CI/CD 설정 |
+| `develop`에 바로 커밋 | README와 docs 같은 문서, 이슈와 PR 템플릿, 라벨 설정, CLAUDE.md와 스킬 |
+
+- 둘이 섞여 있으면 브랜치를 만듭니다. 헷갈리면 팀원에게 물어봅니다.
+- `hotfix`는 `master`에서 분기합니다.
+- `master`에는 직접 푸시하지 않습니다.
 - 코멘트를 모두 반영하고 모든 팀원의 Approve를 받은 뒤 Merge합니다.
 
-### PR 제목
+### 이슈와 PR 제목
 
 `[타입] 작업 내용` 형식으로 씁니다. 예: `[feat] DataGSM 로그인 API 구현`
+
+타입은 아래 커밋 타입과 같고, 라벨은 제목을 보고 자동으로 붙습니다.
 
 ### 커밋 타입
 
