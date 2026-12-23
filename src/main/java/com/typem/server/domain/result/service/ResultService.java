@@ -15,6 +15,8 @@ import com.typem.server.domain.test.service.TestQuestions;
 import com.typem.server.domain.user.repository.UserRepository;
 import com.typem.server.global.exception.BusinessException;
 import com.typem.server.global.exception.ErrorCode;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +36,7 @@ public class ResultService {
     private final UserRepository userRepository;
     private final ScoreCalculator scoreCalculator;
     private final ReasonWriter reasonWriter;
+    private final Clock clock;
 
     /**
      * 결과를 만든다. 이미 있으면 그 결과를 준다.
@@ -49,8 +52,8 @@ public class ResultService {
                 resultRepository
                         .findWithScoresByTestId(test.getId())
                         .orElseGet(() -> resultRepository.save(createResult(test)));
-        if (userId != null && !result.hasOwner()) {
-            result.assignOwner(userRepository.getReferenceById(userId));
+        if (userId != null) {
+            assignOwner(userId, List.of(testId));
         }
         return ResultResponse.from(result);
     }
@@ -61,6 +64,11 @@ public class ResultService {
                 .findWithScoresById(resultId)
                 .map(ResultResponse::from)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESULT_NOT_FOUND));
+    }
+
+    private void assignOwner(Long userId, List<String> testIds) {
+        resultRepository.assignOwner(
+                userRepository.getReferenceById(userId), testIds, LocalDateTime.now(clock));
     }
 
     private Result createResult(AptitudeTest test) {

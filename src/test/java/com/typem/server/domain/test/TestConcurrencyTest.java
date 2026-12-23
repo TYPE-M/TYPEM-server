@@ -2,10 +2,18 @@ package com.typem.server.domain.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.typem.server.domain.major.entity.Track;
+import com.typem.server.domain.result.entity.Result;
+import com.typem.server.domain.result.repository.ResultRepository;
 import com.typem.server.domain.result.service.ResultService;
 import com.typem.server.domain.test.dto.AnswerRequest;
 import com.typem.server.domain.test.dto.TestState;
+import com.typem.server.domain.test.entity.AptitudeTest;
+import com.typem.server.domain.test.repository.AptitudeTestRepository;
 import com.typem.server.domain.test.service.TestService;
+import com.typem.server.domain.user.entity.User;
+import com.typem.server.domain.user.repository.UserRepository;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -14,6 +22,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +30,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** 트랜잭션을 나눠 확인하므로 @Transactional을 쓰지 않고, 끝나면 데이터를 지운다. */
 @SpringBootTest
@@ -37,6 +47,10 @@ class TestConcurrencyTest {
     @Autowired private TestService testService;
     @Autowired private ResultService resultService;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private AptitudeTestRepository testRepository;
+    @Autowired private ResultRepository resultRepository;
+    @Autowired private UserRepository userRepository;
+    @Autowired private TransactionTemplate transactionTemplate;
 
     @Test
     @DisplayName("같은 답과 완료가 동시에 와도 모두 성공하고 한 번만 저장된다")
@@ -69,6 +83,27 @@ class TestConcurrencyTest {
                 .hasSize(REQUESTS)
                 .containsOnly(resultService.complete(testId, null));
         assertThat(count("results")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("주인 없는 결과를 여러 명이 동시에 가져가도 한 명에게만 연결된다")
+    void assignOwner() throws Exception {
+        AptitudeTest test = AptitudeTest.create();
+        test.decideTrack(Track.GENERAL);
+        testRepository.save(test);
+        resultRepository.save(Result.create(test, List.of(), "추천 이유"));
+        AtomicLong accountId = new AtomicLong();
+
+        List<Integer> assigned =
+                runTogether(() -> {
+                    User user =
+                            userRepository.save(User.create(accountId.incrementAndGet(), "학생", 1));
+                    return transactionTemplate.execute(status ->
+                            resultRepository.assignOwner(
+                                    user, List.of(test.getId()), LocalDateTime.now()));
+                });
+
+        assertThat(assigned).containsExactlyInAnyOrder(1, 0, 0, 0);
     }
 
     private int count(String table) {

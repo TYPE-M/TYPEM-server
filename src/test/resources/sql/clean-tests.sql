@@ -5,3 +5,4 @@ DELETE FROM tests;
 DELETE FROM questions;
 DELETE FROM major_core_skills;
 DELETE FROM majors;
+DELETE FROM users;
