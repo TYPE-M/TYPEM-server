@@ -1,0 +1,10 @@
+# 운영 서버용 설정. 값은 서버의 환경 변수에서 읽는다.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+server:
+  # Nginx가 넘겨주는 X-Forwarded-* 헤더로 원래 주소(https)를 알아낸다.
+  forward-headers-strategy: framework
+  shutdown: graceful

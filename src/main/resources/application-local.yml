@@ -1,0 +1,14 @@
+# 로컬 개발용 설정. 프로젝트 루트의 .env를 읽는다.
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    org.hibernate.SQL: debug

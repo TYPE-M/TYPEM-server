@@ -1,0 +1,20 @@
+# 테스트용 설정. 외부 DB와 .env 없이 돌아간다. 아래 값은 모두 가짜 값이다.
+spring:
+  datasource:
+    url: jdbc:h2:mem:typem;MODE=MySQL
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  frontend-url: http://localhost:3000
+  jwt:
+    secret: test-only-secret-test-only-secret-test-only
+  datagsm:
+    client-id: test
+    client-secret: test
+    redirect-uri: http://localhost:3000/callback
+  llm:
+    api-key: test
