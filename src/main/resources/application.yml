@@ -36,5 +36,7 @@ app:
     redirect-uri: ${DATAGSM_REDIRECT_URI}
     # 비어 있으면 관리자 웹 로그인만 되지 않는다.
     admin-redirect-uri: ${DATAGSM_ADMIN_REDIRECT_URI:}
-  llm:
-    api-key: ${LLM_API_KEY}
+  # 비어 있으면 기본 문항과 기본 추천 이유만 쓴다.
+  ai:
+    url: ${AI_SERVER_URL:}
+    key: ${AI_SERVER_KEY:}
