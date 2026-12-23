@@ -9,13 +9,15 @@ import org.springframework.data.repository.query.Param;
 
 public interface QuestionRepository extends JpaRepository<Question, String> {
 
-    /** 성향 문항. 일반과 기능반이 번갈아 나온다. */
-    @Query("SELECT q FROM Question q WHERE q.major IS NULL ORDER BY q.sortOrder, q.track")
+    /** 활성 성향 문항. 일반과 기능반이 번갈아 나온다. */
+    @Query(
+            "SELECT q FROM Question q WHERE q.major IS NULL AND q.active = true"
+                    + " ORDER BY q.sortOrder, q.track")
     List<Question> findTypeQuestions();
 
-    /** 타입의 세부 문항. 전공 순서, 문항 순서대로 준다. */
+    /** 타입의 활성 세부 문항. 전공 순서, 문항 순서대로 준다. */
     @Query(
-            "SELECT q FROM Question q JOIN FETCH q.major m WHERE m.track = :track"
+            "SELECT q FROM Question q JOIN FETCH q.major m WHERE m.track = :track AND q.active = true"
                     + " ORDER BY m.sortOrder, q.sortOrder")
     List<Question> findMajorQuestions(@Param("track") Track track);
 }
