@@ -29,6 +29,10 @@ public interface ResultRepository extends JpaRepository<Result, String> {
                     + " WHERE r.user.id = :userId ORDER BY r.createdAt DESC, r.id")
     List<Result> findAllWithScoresByUserId(@Param("userId") Long userId);
 
+    /** 사용자의 결과일 때만 그 검사의 id를 준다. */
+    @Query("SELECT r.test.id FROM Result r WHERE r.id = :id AND r.user.id = :userId")
+    Optional<String> findTestIdByIdAndUserId(@Param("id") String id, @Param("userId") Long userId);
+
     /** 주인이 없는 결과만 사용자에게 연결하고, 연결한 개수를 준다. 동시에 요청해도 한 명에게만 연결된다. */
     @Modifying(flushAutomatically = true)
     @Query(

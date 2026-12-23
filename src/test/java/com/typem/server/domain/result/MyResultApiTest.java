@@ -3,7 +3,10 @@ package com.typem.server.domain.result;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -39,7 +42,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 내 결과 목록을 확인한다. */
+/** 내 결과 목록과 삭제를 확인한다. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -119,11 +122,53 @@ class MyResultApiTest {
     }
 
     @Test
-    @DisplayName("로그인하지 않으면 401을 준다")
+    @DisplayName("로그인하지 않으면 목록과 삭제 모두 401을 준다")
     void withoutLogin() throws Exception {
+        Saved mine = saveResult(me, 1);
+
         list(null)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        remove(null, mine.resultId()).andExpect(status().isUnauthorized());
+        assertThat(count("results", "id", mine.resultId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("삭제하면 검사와 답까지 지워지고, 공유 링크와 완료가 404가 된다")
+    void deleteResult() throws Exception {
+        Saved mine = saveResult(me, 1);
+        Saved kept = saveResult(me, 2);
+
+        remove(me, mine.resultId())
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        assertThat(count("result_scores", "result_id", mine.resultId())).isZero();
+        assertThat(count("results", "id", mine.resultId())).isZero();
+        assertThat(count("test_questions", "test_id", mine.testId())).isZero();
+        assertThat(count("tests", "id", mine.testId())).isZero();
+        assertNotFound(mockMvc.perform(get("/api/v1/results/" + mine.resultId())));
+        mockMvc.perform(post("/api/v1/tests/" + mine.testId() + "/complete"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TEST_NOT_FOUND"));
+        assertNotFound(remove(me, mine.resultId()));
+
+        assertThat(count("test_questions", "test_id", kept.testId())).isEqualTo(1);
+        list(me).andExpect(jsonPath("$.results[*].resultId", contains(kept.resultId())));
+    }
+
+    @Test
+    @DisplayName("없는 결과, 남의 결과, 주인 없는 결과는 똑같이 404를 주고 지우지 않는다")
+    void deleteNotMine() throws Exception {
+        Saved others = saveResult(other, 1);
+        Saved ownerless = saveResult(null, 2);
+
+        for (String resultId : List.of("unknown", others.resultId(), ownerless.resultId())) {
+            assertNotFound(remove(me, resultId));
+        }
+
+        assertThat(count("results", "id", others.resultId())).isEqualTo(1);
+        assertThat(count("results", "id", ownerless.resultId())).isEqualTo(1);
     }
 
     /** 문항 하나를 낸 검사와 결과를 저장한다. 만든 시각은 기준일에서 day일 뒤다. */
@@ -168,6 +213,13 @@ class MyResultApiTest {
         return perform(get("/api/v1/users/me/results"), user);
     }
 
+    private ResultActions remove(User user, String resultId) throws Exception {
+        ResultActions actions = perform(delete("/api/v1/users/me/results/" + resultId), user);
+        entityManager.flush();
+        entityManager.clear();
+        return actions;
+    }
+
     private ResultActions perform(MockHttpServletRequestBuilder request, User user)
             throws Exception {
         if (user != null) {
@@ -175,5 +227,15 @@ class MyResultApiTest {
                     "Authorization", "Bearer " + jwtProvider.createAccessToken(user.getId()));
         }
         return mockMvc.perform(request);
+    }
+
+    private static void assertNotFound(ResultActions actions) throws Exception {
+        actions.andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESULT_NOT_FOUND"));
+    }
+
+    private int count(String table, String column, String id) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM %s WHERE %s = ?".formatted(table, column), Integer.class, id);
     }
 }

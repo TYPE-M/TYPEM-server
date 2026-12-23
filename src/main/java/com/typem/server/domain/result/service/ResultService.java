@@ -72,6 +72,20 @@ public class ResultService {
         return MyResultsResponse.from(resultRepository.findAllWithScoresByUserId(userId));
     }
 
+    /** 검사까지 지운다. 결과만 지우면 완료를 다시 호출했을 때 결과가 또 생긴다. */
+    public void deleteMyResult(Long userId, String resultId) {
+        // 답 저장, 완료와 같은 순서로 검사를 먼저 잠근다. 검사가 없으면 다른 요청이 먼저 지운 것이다.
+        AptitudeTest test =
+                resultRepository
+                        .findTestIdByIdAndUserId(resultId, userId)
+                        .flatMap(testRepository::findByIdForUpdate)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.RESULT_NOT_FOUND));
+        resultRepository.deleteById(resultId);
+        resultRepository.flush();
+        testQuestionRepository.deleteAllInTest(test.getId());
+        testRepository.delete(test);
+    }
+
     private void assignOwner(Long userId, List<String> testIds) {
         resultRepository.assignOwner(
                 userRepository.getReferenceById(userId), testIds, LocalDateTime.now(clock));
