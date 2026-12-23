@@ -4,7 +4,7 @@ GSM 신입생이 질문에 답하면 맞는 전공을 추천하고, 그 전공�
 
 ## 기술 스택
 
-Java 21, Spring Boot 4, Gradle(Groovy), Spring Data JPA, MySQL 8.4, Spring Security + JWT(jjwt), DataGSM OAuth SDK, springdoc-openapi, Checkstyle, Spotless. 버전은 `build.gradle`을 본다.
+Java 21, Spring Boot 4, Gradle(Groovy), Spring Data JPA, Flyway, MySQL 8.4, Spring Security + JWT(jjwt), DataGSM OAuth SDK, springdoc-openapi, Checkstyle, Spotless. 버전은 `build.gradle`을 본다.
 
 Spring Boot 4는 Jackson 3을 쓴다. `ObjectMapper`는 `tools.jackson.databind`에서 import한다.
 
@@ -39,9 +39,14 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew`를 쓴다.
 - 예외는 `BusinessException(ErrorCode)`로 던지고 `GlobalExceptionHandler`에 맡긴다. Controller에서 try-catch로 응답을 만들지 않는다.
 - 새 기능에는 테스트를 쓴다. `@SpringBootTest`에는 `@ActiveProfiles("test")`를 붙인다.
 - 엔티티는 `BaseEntity`를 상속한다.
+- 엔티티를 추가하거나 바꾸면 `src/main/resources/db/migration`에 `V번호__설명.sql`도 추가한다. 이미 배포한 파일은 고치지 않는다. 테스트는 H2로 돌아가 빠뜨려도 통과하므로 로컬 서버를 실행해 확인한다.
 - `/api/v1`은 `domain` 패키지의 컨트롤러에 자동으로 붙는다. 매핑에 직접 쓰지 않는다.
 - `SecurityConfig`에 공개로 적지 않은 경로는 로그인이 필요하다.
 - 설정 값은 `application.yml`과 `AppProperties`로 읽는다. 환경 변수를 추가하면 `.env.example`, `application-test.yml`, README의 표도 고친다.
+
+## 배포
+
+`develop`에 푸시되면 학교 서버에 자동 배포된다. 자세한 내용은 `docs/deploy.md`를 본다. 저장소와 Actions 로그가 공개이므로 비밀 값이나 서버 로그를 출력하지 않는다.
 
 ## Git 규칙
 
