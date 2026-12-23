@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew build)",
+      "Bash(./gradlew test)",
+      "Bash(./gradlew test --tests *)",
+      "Bash(./gradlew spotlessApply)",
+      "Bash(./gradlew checkstyleMain)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "PowerShell(.\\gradlew build)",
+      "PowerShell(.\\gradlew test)",
+      "PowerShell(.\\gradlew test --tests *)",
+      "PowerShell(.\\gradlew spotlessApply)",
+      "PowerShell(.\\gradlew checkstyleMain)",
+      "PowerShell(.\\gradlew.bat build)",
+      "PowerShell(.\\gradlew.bat test)",
+      "PowerShell(.\\gradlew.bat test --tests *)",
+      "PowerShell(.\\gradlew.bat spotlessApply)",
+      "PowerShell(.\\gradlew.bat checkstyleMain)",
+      "PowerShell(git status *)",
+      "PowerShell(git diff *)",
+      "PowerShell(git log *)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)",
+      "Edit(.env)",
+      "Edit(.env.*)",
+      "Edit(!.env.example)",
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "PowerShell(git push *--force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * -f*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "java",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/SpotlessOnStop.java"],
+            "timeout": 300,
+            "statusMessage": "spotlessApply 실행 중"
+          }
+        ]
+      }
+    ]
+  }
+}
