@@ -1,5 +1,7 @@
 package com.typem.server.domain.test.controller;
 
+import com.typem.server.domain.result.dto.ResultResponse;
+import com.typem.server.domain.result.service.ResultService;
 import com.typem.server.domain.test.dto.AnswerRequest;
 import com.typem.server.domain.test.dto.AnswerResponse;
 import com.typem.server.domain.test.dto.StartTestResponse;
@@ -11,6 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TestController {
 
     private final TestService testService;
+    private final ResultService resultService;
 
     @Operation(summary = "검사 시작")
     @SecurityRequirements
@@ -52,5 +56,14 @@ public class TestController {
     public AnswerResponse answer(
             @PathVariable String testId, @Valid @RequestBody AnswerRequest request) {
         return testService.answer(testId, request);
+    }
+
+    @Operation(
+            summary = "검사 완료",
+            description = "결과를 만든다. 다시 호출하면 같은 결과를 준다. 로그인 없이도 되고, 로그인했으면 내 결과로 연결한다.")
+    @PostMapping("/{testId}/complete")
+    public ResultResponse complete(
+            @PathVariable String testId, @AuthenticationPrincipal Long userId) {
+        return resultService.complete(testId, userId);
     }
 }
