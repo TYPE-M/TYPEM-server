@@ -46,4 +46,18 @@ public class RoadmapStage extends BaseEntity {
     @OneToMany(mappedBy = "stage")
     @OrderBy("sortOrder ASC, id ASC")
     private List<RoadmapItem> items = new ArrayList<>();
+
+    private RoadmapStage(Major major, int stageNumber, String title) {
+        this.major = major;
+        this.stageNumber = stageNumber;
+        this.title = title;
+    }
+
+    public static RoadmapStage create(Major major, int stageNumber, String title) {
+        return new RoadmapStage(major, stageNumber, title);
+    }
+
+    public void changeTitle(String title) {
+        this.title = title;
+    }
 }

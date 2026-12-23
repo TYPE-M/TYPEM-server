@@ -19,5 +19,6 @@ app:
     client-id: test
     client-secret: test
     redirect-uri: http://localhost:3000/callback
+    admin-redirect-uri: http://localhost:3001/callback
   llm:
     api-key: test

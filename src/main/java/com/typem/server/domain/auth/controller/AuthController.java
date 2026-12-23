@@ -1,6 +1,7 @@
 package com.typem.server.domain.auth.controller;
 
 import com.typem.server.domain.auth.dto.AuthorizeUrlResponse;
+import com.typem.server.domain.auth.dto.LoginClient;
 import com.typem.server.domain.auth.dto.LoginRequest;
 import com.typem.server.domain.auth.dto.LoginResponse;
 import com.typem.server.domain.auth.dto.RefreshTokenRequest;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,11 +34,14 @@ public class AuthController {
 
     @Operation(
             summary = "DataGSM 로그인 주소 조회",
-            description = "state를 저장해 두고, DataGSM에서 돌아왔을 때 받은 state와 같은지 비교한다.")
+            description =
+                    "state를 저장해 두고, DataGSM에서 돌아왔을 때 받은 state와 같은지 비교한다."
+                            + " 관리자 웹은 client=ADMIN을 보내고, 로그인할 때도 같은 값을 보낸다.")
     @SecurityRequirements
     @GetMapping("/datagsm/authorize-url")
-    public AuthorizeUrlResponse getAuthorizeUrl() {
-        return authService.createAuthorizeUrl();
+    public AuthorizeUrlResponse getAuthorizeUrl(
+            @RequestParam(defaultValue = "STUDENT") LoginClient client) {
+        return authService.createAuthorizeUrl(client);
     }
 
     @Operation(
@@ -45,7 +50,7 @@ public class AuthController {
     @SecurityRequirements
     @PostMapping("/datagsm/callback")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request.code(), request.anonymousTestIds());
+        return authService.login(request.client(), request.code(), request.anonymousTestIds());
     }
 
     @Operation(summary = "토큰 재발급", description = "보낸 refresh 토큰은 더 쓸 수 없고, 새 토큰을 준다.")

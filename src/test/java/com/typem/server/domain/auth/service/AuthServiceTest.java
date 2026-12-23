@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import com.typem.server.domain.auth.dto.DataGsmAccount;
+import com.typem.server.domain.auth.dto.LoginClient;
 import com.typem.server.domain.auth.dto.LoginResponse;
 import com.typem.server.domain.auth.dto.TokenResponse;
 import com.typem.server.domain.result.service.ResultService;
@@ -32,7 +33,8 @@ class AuthServiceTest {
         TokenService tokenService = mock();
         ResultService resultService = mock();
         User created = User.create(1L, "김학생", 1);
-        given(client.fetchAccount("code")).willReturn(new DataGsmAccount(1L, "김학생", 1));
+        given(client.fetchAccount(LoginClient.STUDENT, "code"))
+                .willReturn(new DataGsmAccount(1L, "김학생", 1));
         given(userRepository.findByDatagsmAccountId(1L))
                 .willReturn(Optional.empty(), Optional.of(created));
         given(userRepository.save(any())).willThrow(new DataIntegrityViolationException("중복"));
@@ -45,7 +47,7 @@ class AuthServiceTest {
                         resultService,
                         new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
-        LoginResponse response = authService.login("code", null);
+        LoginResponse response = authService.login(LoginClient.STUDENT, "code", null);
 
         assertThat(response.accessToken()).isEqualTo("access");
         assertThat(response.user().isNew()).isFalse();
@@ -59,7 +61,8 @@ class AuthServiceTest {
         TokenService tokenService = mock();
         ResultService resultService = mock();
         User user = User.create(1L, "김학생", 1);
-        given(client.fetchAccount("code")).willReturn(new DataGsmAccount(1L, "김학생", 1));
+        given(client.fetchAccount(LoginClient.STUDENT, "code"))
+                .willReturn(new DataGsmAccount(1L, "김학생", 1));
         given(userRepository.findByDatagsmAccountId(1L)).willReturn(Optional.of(user));
         given(tokenService.issue(user)).willReturn(new TokenResponse("access", "refresh"));
         willThrow(new QueryTimeoutException("시간 초과"))
@@ -73,7 +76,8 @@ class AuthServiceTest {
                         resultService,
                         new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
-        assertThat(authService.login("code", List.of("test")).accessToken()).isEqualTo("access");
+        assertThat(authService.login(LoginClient.STUDENT, "code", List.of("test")).accessToken())
+                .isEqualTo("access");
         verify(resultService).claimResults(any(), any());
     }
 }

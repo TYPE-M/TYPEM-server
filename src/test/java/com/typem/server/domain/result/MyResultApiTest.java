@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.typem.server.domain.auth.dto.DataGsmAccount;
+import com.typem.server.domain.auth.dto.LoginClient;
 import com.typem.server.domain.auth.service.DataGsmLoginClient;
 import com.typem.server.domain.major.entity.Major;
 import com.typem.server.domain.major.entity.Track;
@@ -89,7 +90,7 @@ class MyResultApiTest {
     void setUp() {
         me = userRepository.save(User.create(ACCOUNT_ID, "김학생", 1));
         other = userRepository.save(User.create(ACCOUNT_ID + 1, "이학생", 1));
-        given(dataGsmLoginClient.fetchAccount("code"))
+        given(dataGsmLoginClient.fetchAccount(LoginClient.STUDENT, "code"))
                 .willReturn(new DataGsmAccount(ACCOUNT_ID, "김학생", 1));
     }
 
@@ -251,7 +252,7 @@ class MyResultApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
                 .andExpect(jsonPath("$.errors[0].field").value("anonymousTestIds"));
-        verify(dataGsmLoginClient, never()).fetchAccount(any());
+        verify(dataGsmLoginClient, never()).fetchAccount(any(), any());
 
         login(Collections.nCopies(20, "test")).andExpect(status().isOk());
     }

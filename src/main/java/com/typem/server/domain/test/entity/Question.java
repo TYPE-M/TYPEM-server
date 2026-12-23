@@ -15,6 +15,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -44,4 +45,34 @@ public class Question extends BaseEntity {
 
     @Column(nullable = false)
     private int sortOrder;
+
+    /** false면 새 검사에 내지 않는다. 이미 낸 문항은 그대로 둔다. */
+    @ColumnDefault("true")
+    @Column(nullable = false)
+    private boolean active = true;
+
+    private Question(String id, Major major, String text, int sortOrder) {
+        this.id = id;
+        this.track = major.getTrack();
+        this.major = major;
+        this.text = text;
+        this.sortOrder = sortOrder;
+    }
+
+    /** 세부 문항을 만든다. 성향 문항은 개수가 정해져 있어 추가하지 않는다. */
+    public static Question create(String id, Major major, String text, int sortOrder) {
+        return new Question(id, major, text, sortOrder);
+    }
+
+    public boolean isTypeQuestion() {
+        return major == null;
+    }
+
+    public void changeText(String text) {
+        this.text = text;
+    }
+
+    public void changeActive(boolean active) {
+        this.active = active;
+    }
 }

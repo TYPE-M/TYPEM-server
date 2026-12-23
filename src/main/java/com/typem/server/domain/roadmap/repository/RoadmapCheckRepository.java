@@ -2,6 +2,8 @@ package com.typem.server.domain.roadmap.repository;
 
 import com.typem.server.domain.roadmap.dto.MyRoadmapsResponse.MyRoadmap;
 import com.typem.server.domain.roadmap.entity.RoadmapCheck;
+import com.typem.server.domain.roadmap.entity.RoadmapItem;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -17,6 +19,10 @@ public interface RoadmapCheckRepository extends JpaRepository<RoadmapCheck, Long
     @Modifying
     @Query("DELETE FROM RoadmapCheck c WHERE c.user.id = :userId AND c.item.id = :itemId")
     void deleteByUserIdAndItemId(@Param("userId") Long userId, @Param("itemId") String itemId);
+
+    @Modifying
+    @Query("DELETE FROM RoadmapCheck c WHERE c.item IN :items")
+    void deleteAllByItems(@Param("items") Collection<RoadmapItem> items);
 
     /** 전공에서 체크한 항목의 id를 로드맵 순서대로 준다. */
     @Query(

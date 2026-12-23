@@ -17,4 +17,6 @@ public interface RoadmapStageRepository extends JpaRepository<RoadmapStage, Long
             ORDER BY s.stageNumber
             """)
     List<RoadmapStage> findAllWithItemsByMajorId(@Param("majorId") String majorId);
+
+    List<RoadmapStage> findAllByMajorId(String majorId);
 }

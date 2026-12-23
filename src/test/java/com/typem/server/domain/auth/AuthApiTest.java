@@ -3,6 +3,7 @@ package com.typem.server.domain.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.typem.server.domain.auth.dto.DataGsmAccount;
+import com.typem.server.domain.auth.dto.LoginClient;
 import com.typem.server.domain.auth.entity.RefreshToken;
 import com.typem.server.domain.auth.repository.RefreshTokenRepository;
 import com.typem.server.domain.auth.service.DataGsmLoginClient;
@@ -52,8 +54,8 @@ class AuthApiTest {
     @Test
     @DisplayName("로그인 주소를 줄 때마다 state가 새로 만들어진다")
     void authorizeUrl() throws Exception {
-        given(dataGsmLoginClient.createAuthorizeUrl(anyString()))
-                .willAnswer(call -> "https://datagsm.example/?state=" + call.getArgument(0));
+        given(dataGsmLoginClient.createAuthorizeUrl(eq(LoginClient.STUDENT), anyString()))
+                .willAnswer(call -> "https://datagsm.example/?state=" + call.getArgument(1));
 
         String first = body(getAuthorizeUrl());
         String second = body(getAuthorizeUrl());
@@ -62,6 +64,34 @@ class AuthApiTest {
         assertThat(state).hasSizeGreaterThanOrEqualTo(43);
         assertThat(JsonPath.<String>read(first, "$.url")).endsWith("state=" + state);
         assertThat(JsonPath.<String>read(second, "$.state")).isNotEqualTo(state);
+    }
+
+    @Test
+    @DisplayName("client가 ADMIN이면 로그인 주소를 만들 때와 로그인할 때 모두 관리자 웹으로 처리한다")
+    void adminClient() throws Exception {
+        given(dataGsmLoginClient.createAuthorizeUrl(eq(LoginClient.ADMIN), anyString()))
+                .willReturn("https://datagsm.example/admin");
+        given(dataGsmLoginClient.fetchAccount(LoginClient.ADMIN, "code"))
+                .willReturn(new DataGsmAccount(ACCOUNT_ID, "김학생", 1));
+
+        mockMvc.perform(get("/api/v1/auth/datagsm/authorize-url").param("client", "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").value("https://datagsm.example/admin"));
+        send("/auth/datagsm/callback", "{\"code\":\"code\",\"client\":\"ADMIN\"}", null)
+                .andExpect(status().isOk());
+
+        // 관리자 웹으로 로그인해도 권한은 생기지 않는다.
+        User user = userRepository.findByDatagsmAccountId(ACCOUNT_ID).orElseThrow();
+        assertThat(user.getRole()).isEqualTo(Role.USER);
+    }
+
+    @Test
+    @DisplayName("client가 잘못된 값이면 400을 준다")
+    void invalidClient() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/datagsm/authorize-url").param("client", "WRONG"))
+                .andExpect(status().isBadRequest());
+        send("/auth/datagsm/callback", "{\"code\":\"code\",\"client\":\"WRONG\"}", null)
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -108,7 +138,7 @@ class AuthApiTest {
     @Test
     @DisplayName("code가 잘못되면 401, DataGSM 장애면 502를 준다")
     void loginFailure() throws Exception {
-        given(dataGsmLoginClient.fetchAccount("code"))
+        given(dataGsmLoginClient.fetchAccount(LoginClient.STUDENT, "code"))
                 .willThrow(
                         new BusinessException(ErrorCode.INVALID_AUTH_CODE),
                         new BusinessException(ErrorCode.DATAGSM_ERROR));
@@ -194,7 +224,7 @@ class AuthApiTest {
     void logoutWithOthersToken() throws Exception {
         givenAccount("김학생", 1);
         String victimToken = JsonPath.read(body(login()), "$.refreshToken");
-        given(dataGsmLoginClient.fetchAccount("code"))
+        given(dataGsmLoginClient.fetchAccount(LoginClient.STUDENT, "code"))
                 .willReturn(new DataGsmAccount(ACCOUNT_ID + 1, "다른 학생", 1));
         String accessToken = JsonPath.read(body(login()), "$.accessToken");
 
@@ -204,7 +234,7 @@ class AuthApiTest {
     }
 
     private void givenAccount(String name, Integer grade) {
-        given(dataGsmLoginClient.fetchAccount("code"))
+        given(dataGsmLoginClient.fetchAccount(LoginClient.STUDENT, "code"))
                 .willReturn(new DataGsmAccount(ACCOUNT_ID, name, grade));
     }
 

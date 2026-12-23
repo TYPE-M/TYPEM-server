@@ -52,7 +52,7 @@ public class RoadmapCheckService {
         validateMajor(majorId);
         RoadmapItem item =
                 roadmapItemRepository
-                        .findByIdAndStageMajorId(itemId, majorId)
+                        .findInMajorForShare(itemId, majorId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.ROADMAP_ITEM_NOT_FOUND));
         if (!done) {
             roadmapCheckRepository.deleteByUserIdAndItemId(userId, item.getId());

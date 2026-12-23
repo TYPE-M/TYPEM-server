@@ -73,6 +73,7 @@ JWT_SECRET=$(openssl rand -hex 48)
 DATAGSM_CLIENT_ID=
 DATAGSM_CLIENT_SECRET=
 DATAGSM_REDIRECT_URI=
+DATAGSM_ADMIN_REDIRECT_URI=
 LLM_API_KEY=
 FRONTEND_URL=
 EOF
@@ -211,6 +212,8 @@ Actions 로그는 누구나 볼 수 있어서 서버 로그를 남기지 않습�
 - **SSH 연결이 3번 모두 끊긴다:** VM이 켜져 있는지, 만료되지 않았는지, SSH 포트가 그대로인지 확인합니다.
 - **`Host key verification failed`:** VM을 새로 만들었다면 5번을 다시 합니다. 그런 적이 없다면 확인을 끄지 말고 원인부터 찾습니다.
 - **`.env`를 고쳤다:** Actions에서 Deploy를 다시 실행하면 적용됩니다.
+- **관리자 웹 로그인이 502다:** DataGSM에 관리자 웹 주소를 등록하고, VM의 `.env`에 `DATAGSM_ADMIN_REDIRECT_URI`를 넣은 뒤 Deploy를 다시 실행합니다.
+- **관리자를 지정하고 싶다:** 그 사람이 한 번 로그인한 뒤 DB의 `users` 테이블에서 `role`을 `ADMIN`으로 바꿉니다. 다시 로그인하지 않아도 바로 적용됩니다.
 - **Flyway 마이그레이션이 실패했다:** MySQL은 실패한 SQL의 앞부분을 되돌리지 않습니다. 이전 이미지로 되돌려도 켜지지 않을 수 있으니, `failed.log`를 보고 DB를 직접 정리해야 합니다.
 
 VM의 `~/typem`에는 `current`(지금 배포), `previous`(직전 배포), `next`(방금 받은 배포 파일)가 있습니다. 이미지는 지금 것과 직전 것만 남기고 지웁니다.

@@ -19,7 +19,8 @@ public record AppProperties(
     public record Jwt(
             @NotNull @Size(min = 32, message = "JWT_SECRET은 32자 이상이어야 합니다") String secret) {}
 
-    public record DataGsm(String clientId, String clientSecret, String redirectUri) {}
+    public record DataGsm(
+            String clientId, String clientSecret, String redirectUri, String adminRedirectUri) {}
 
     public record Llm(String apiKey) {}
 }
