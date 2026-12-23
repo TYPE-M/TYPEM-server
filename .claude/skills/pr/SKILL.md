@@ -12,7 +12,7 @@ argument-hint: "[이슈 번호]"
 2. `git fetch origin` 후 `git log origin/develop..HEAD`와 `git diff origin/develop...HEAD`로 PR에 들어갈 내용을 모두 읽는다.
 3. `./gradlew build`를 실행한다. 실패하면 PR을 만들지 않고 결과를 알린다.
 4. 제목과 본문을 쓴다.
-   - 제목: `[타입] 작업 내용` (예: `[feat] DataGSM 로그인 API 구현`). 타입은 feat, fix, refactor, style, docs, test, chore 중 하나다.
+   - 제목: `[타입] 작업 내용` (예: `[feat] DataGSM 로그인 API 구현`). 타입은 feat, fix, refactor, style, docs, test, chore 중 하나다. 라벨은 제목의 타입을 보고 자동으로 붙으므로 직접 붙이지 않는다.
    - 본문: `.github/pull_request_template.md`의 제목과 순서를 그대로 쓴다. 이슈 번호가 있으면 "연관된 이슈"에 `Closes #번호`를 넣고, 없으면 물어본다.
    - 실제로 확인한 것만 적는다. API를 직접 호출해 보지 않았으면 테스트 결과에 그렇게 적는다.
 5. 제목, 본문, 대상 브랜치(`develop`)를 보여주고 확인을 받는다. **확인받기 전에는 푸시도 PR 생성도 하지 않는다.**
