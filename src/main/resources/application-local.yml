@@ -3,8 +3,6 @@ spring:
   config:
     import: optional:file:.env[.properties]
   jpa:
-    hibernate:
-      ddl-auto: update
     properties:
       hibernate:
         format_sql: true

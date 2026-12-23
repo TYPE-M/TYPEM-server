@@ -28,6 +28,7 @@ argument-hint: "[메서드] [경로] [설명]"
 - 경로에 `/api/v1`을 쓰지 않는다. `WebConfig`가 자동으로 붙인다.
 - 에러는 `throw new BusinessException(ErrorCode.XXX)`로 던지고, 맞는 코드가 없으면 `ErrorCode`에 추가한다.
 - 로그인 없이 여는 새 경로면 `SecurityConfig`의 `PUBLIC_API`에 있는지 확인한다. 목록에 없으면 로그인이 필요하다.
+- 엔티티를 추가하거나 바꾸면 `src/main/resources/db/migration`에 `V번호__설명.sql`을 추가한다. 번호는 가장 큰 번호 다음을 쓴다.
 - 처음 파일을 넣는 폴더의 `.gitkeep`은 지운다.
 
 ## 3. 테스트

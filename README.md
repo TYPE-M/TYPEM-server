@@ -29,7 +29,7 @@
 | Spring Boot (Web MVC, Validation, Data JPA, Security, Actuator) | 4.2.1 |
 | jjwt | 0.13.0 |
 | DataGSM OAuth SDK | 2.1.0 |
-| Lombok, MySQL Connector/J | Spring Boot가 관리 |
+| Lombok, Flyway, MySQL Connector/J | Spring Boot가 관리 |
 
 ### 인프라
 
@@ -138,7 +138,7 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew`를 씁니다.
 
 ## 환경 변수
 
-로컬에서는 `.env`에서, 운영 서버에서는 서버의 환경 변수에서 읽습니다. `.env`는 Git에 올리지 않습니다.
+로컬에서는 프로젝트의 `.env`에서, 학교 서버에서는 VM의 `~/typem/.env`에서 읽습니다. `.env`는 Git에 올리지 않습니다.
 
 | 이름 | 설명 | 예시 |
 |---|---|---|
@@ -168,9 +168,12 @@ TYPEM-server
 │   ├── ISSUE_TEMPLATE       이슈 양식
 │   ├── workflows/ci.yml     PR 검사
 │   ├── workflows/label.yml  이슈와 PR 라벨 자동 설정
+│   ├── workflows/deploy.yml 학교 서버 배포
 │   └── pull_request_template.md
 ├── config/checkstyle        Checkstyle 규칙
+├── docs/deploy.md           배포 문서
 ├── gradle/wrapper
+├── scripts                  배포 스크립트
 ├── src
 │   ├── main
 │   │   ├── java/com/typem/server
@@ -189,12 +192,15 @@ TYPEM-server
 │   │   │   │   ├── response   공통 에러 응답
 │   │   │   │   └── security   Spring Security, JWT 필터
 │   │   │   └── ServerApplication.java
-│   │   └── resources        application.yml (공통, local, prod)
+│   │   └── resources
+│   │       ├── db/migration   DB 테이블을 만드는 SQL (Flyway)
+│   │       └── application.yml (공통, local, prod)
 │   └── test
 ├── .env.example
 ├── build.gradle
 ├── CLAUDE.md
 ├── docker-compose.yml       로컬 MySQL
+├── docker-compose.prod.yml  학교 서버의 서버와 MySQL
 └── Dockerfile               서버 이미지
 ```
 
