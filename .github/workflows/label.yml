@@ -1,0 +1,72 @@
+name: Label
+
+# 이슈와 PR 제목의 "[타입] 내용"을 보고 라벨을 붙인다.
+#
+# pull_request_target은 포크에서 온 PR에도 라벨을 붙이기 위해 쓴다.
+# 쓰기 권한으로 실행되므로 이 워크플로우에서 PR의 코드를 체크아웃하거나 실행하지 않는다.
+on:
+  issues:
+    types: [opened, edited]
+  pull_request_target:
+    types: [opened, edited]
+
+permissions: {}
+
+concurrency:
+  group: label-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  label:
+    # 본문만 고친 경우에는 실행하지 않는다.
+    if: github.event.action == 'opened' || github.event.changes.title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const LABELS = {
+              feat: 'enhancement',
+              fix: 'bug',
+              docs: 'documentation',
+              refactor: 'refactor',
+              test: 'test',
+              chore: 'chore',
+              style: null,
+            };
+            const typeOf = (title) =>
+              title.match(/^\[(feat|fix|refactor|style|docs|test|chore)\] +\S/)?.[1];
+
+            const target = { ...context.repo, issue_number: context.issue.number };
+            const { data: issue } = await github.rest.issues.get(target);
+            const type = typeOf(issue.title);
+            if (!type) {
+              core.info('제목이 "[타입] 내용" 형식이 아니어서 넘어갑니다.');
+              return;
+            }
+
+            // 바뀌기 전 제목 중 가장 최근의 올바른 타입을 찾는다. 이 타입의 라벨만 뗀다.
+            const events = await github.paginate(github.rest.issues.listEvents, {
+              ...target,
+              per_page: 100,
+            });
+            const titles = events.filter((e) => e.event === 'renamed').map((e) => e.rename.from);
+            const before = context.payload.changes?.title?.from;
+            if (before) titles.push(before);
+            const oldType = titles.map(typeOf).filter((t) => t && t !== type).pop();
+
+            const current = issue.labels.map((label) => label.name);
+            const oldLabel = LABELS[oldType];
+            const newLabel = LABELS[type];
+            if (oldLabel && current.includes(oldLabel)) {
+              await github.rest.issues.removeLabel({ ...target, name: oldLabel });
+              core.info(`라벨을 뗐습니다: ${oldLabel}`);
+            }
+            if (newLabel && !current.includes(newLabel)) {
+              await github.rest.issues.addLabels({ ...target, labels: [newLabel] });
+              core.info(`라벨을 붙였습니다: ${newLabel}`);
+            }
