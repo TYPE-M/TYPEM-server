@@ -16,6 +16,9 @@ public interface MajorRepository extends JpaRepository<Major, String> {
 
     List<Major> findAllByTrackOrderBySortOrderAsc(Track track);
 
+    @Query("SELECT m FROM Major m LEFT JOIN FETCH m.coreSkills ORDER BY m.sortOrder")
+    List<Major> findAllWithCoreSkills();
+
     /** 전공을 잠그고 가져온다. 같은 전공을 고치는 요청이 하나씩 처리된다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Major m WHERE m.id = :id")

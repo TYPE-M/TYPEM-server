@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
@@ -58,4 +59,18 @@ public class Major extends BaseEntity {
     @OrderColumn(name = "sort_order")
     @Column(name = "name", nullable = false, length = 100)
     private List<String> coreSkills = new ArrayList<>();
+
+    public void updateContent(
+            String description,
+            String detail,
+            List<String> coreSkills,
+            String seniorAdvice,
+            LocalDateTime now) {
+        this.description = description;
+        this.detail = detail;
+        this.coreSkills.clear();
+        this.coreSkills.addAll(coreSkills);
+        this.seniorAdvice = seniorAdvice;
+        touch(now);
+    }
 }
