@@ -1,11 +1,11 @@
 package com.typem.server.domain.test.controller;
 
 import com.typem.server.domain.result.dto.ResultResponse;
-import com.typem.server.domain.result.service.ResultService;
 import com.typem.server.domain.test.dto.AnswerRequest;
 import com.typem.server.domain.test.dto.AnswerResponse;
 import com.typem.server.domain.test.dto.StartTestResponse;
 import com.typem.server.domain.test.dto.TestState;
+import com.typem.server.domain.test.service.TestProgressService;
 import com.typem.server.domain.test.service.TestService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class TestController {
 
     private final TestService testService;
-    private final ResultService resultService;
+    private final TestProgressService testProgressService;
 
     @Operation(summary = "검사 시작")
     @SecurityRequirements
@@ -55,7 +55,7 @@ public class TestController {
     @PostMapping("/{testId}/answers")
     public AnswerResponse answer(
             @PathVariable String testId, @Valid @RequestBody AnswerRequest request) {
-        return testService.answer(testId, request);
+        return testProgressService.answer(testId, request);
     }
 
     @Operation(
@@ -64,6 +64,6 @@ public class TestController {
     @PostMapping("/{testId}/complete")
     public ResultResponse complete(
             @PathVariable String testId, @AuthenticationPrincipal Long userId) {
-        return resultService.complete(testId, userId);
+        return testProgressService.complete(testId, userId);
     }
 }
