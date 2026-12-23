@@ -1,0 +1,57 @@
+package com.typem.server.domain.major.entity;
+
+import com.typem.server.global.entity.BaseEntity;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
+import java.util.ArrayList;
+import java.util.List;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+/** 전공. id는 backend 같은 문자열이고 바뀌지 않는다. */
+@Getter
+@Entity
+@Table(name = "majors")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Major extends BaseEntity {
+
+    @Id
+    @Column(length = 30)
+    private String id;
+
+    @Column(nullable = false, length = 50)
+    private String name;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 20)
+    private Track track;
+
+    /** 하는 일. 아직 정해지지 않았으면 null이다. */
+    @Column(length = 500)
+    private String description;
+
+    /** 선배 조언. 아직 받지 못했으면 null이다. */
+    @Column(columnDefinition = "TEXT")
+    private String seniorAdvice;
+
+    @Column(nullable = false)
+    private int sortOrder;
+
+    @ElementCollection
+    @CollectionTable(name = "major_core_skills", joinColumns = @JoinColumn(name = "major_id"))
+    @OrderColumn(name = "sort_order")
+    @Column(name = "name", nullable = false, length = 100)
+    private List<String> coreSkills = new ArrayList<>();
+}
