@@ -2,6 +2,7 @@ package com.typem.server.global.security;
 
 import static com.typem.server.global.config.WebConfig.API_PREFIX;
 
+import com.typem.server.domain.user.repository.UserRepository;
 import com.typem.server.global.config.AppProperties;
 import jakarta.servlet.DispatcherType;
 import java.util.List;
@@ -34,6 +35,8 @@ public class SecurityConfig {
 
     private final AppProperties appProperties;
     private final SecurityErrorHandler securityErrorHandler;
+    private final JwtProvider jwtProvider;
+    private final UserRepository userRepository;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -63,7 +66,8 @@ public class SecurityConfig {
                                 .anyRequest()
                                 .authenticated())
                 .addFilterBefore(
-                        new JwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class)
+                        new JwtAuthenticationFilter(jwtProvider, userRepository),
+                        UsernamePasswordAuthenticationFilter.class)
                 .build();
     }
 
