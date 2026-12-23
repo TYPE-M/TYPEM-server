@@ -86,6 +86,34 @@ public class TestQuestion extends BaseEntity {
         return new TestQuestion(test, questionNumber, question);
     }
 
+    /** AI가 만든 문항. */
+    public static TestQuestion fromAi(
+            AptitudeTest test, int questionNumber, Major major, String text) {
+        TestQuestion question = new TestQuestion();
+        question.test = test;
+        question.questionNumber = questionNumber;
+        question.source = QuestionSource.AI;
+        question.track = major.getTrack();
+        question.major = major;
+        question.text = text;
+        return question;
+    }
+
+    /** 답만 바꾼 사본. 저장하지 않고 다음 상태를 미리 계산할 때만 쓴다. */
+    public TestQuestion copyWithAnswer(int answer) {
+        TestQuestion copy = new TestQuestion();
+        copy.id = id;
+        copy.test = test;
+        copy.questionNumber = questionNumber;
+        copy.source = source;
+        copy.question = question;
+        copy.track = track;
+        copy.major = major;
+        copy.text = text;
+        copy.answer = answer;
+        return copy;
+    }
+
     public void answer(int answer) {
         this.answer = answer;
     }

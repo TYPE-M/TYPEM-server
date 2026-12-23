@@ -1,5 +1,6 @@
 package com.typem.server.domain.test.service;
 
+import com.typem.server.domain.major.entity.Major;
 import com.typem.server.domain.test.entity.TestQuestion;
 import com.typem.server.domain.test.service.ScoreCalculator.MajorAnswer;
 import com.typem.server.domain.test.service.ScoreCalculator.TypeAnswer;
@@ -17,6 +18,23 @@ public record TestQuestions(List<TestQuestion> all) {
     /** 냈지만 아직 답하지 않은 문항. */
     public Optional<TestQuestion> pending() {
         return all.stream().filter(question -> !question.isAnswered()).findFirst();
+    }
+
+    /** 이 답을 저장했을 때의 상태. 원래 문항은 바꾸지 않는다. */
+    public TestQuestions withAnswer(Long id, int answer) {
+        return new TestQuestions(
+                all.stream()
+                        .map(question ->
+                                question.getId().equals(id)
+                                        ? question.copyWithAnswer(answer)
+                                        : question)
+                        .toList());
+    }
+
+    /** 이 전공의 문항에 답한 적이 있는지 확인한다. */
+    public boolean hasAnswered(Major major) {
+        return answeredMajorQuestions().stream()
+                .anyMatch(question -> question.getMajor().getId().equals(major.getId()));
     }
 
     public int nextNumber() {

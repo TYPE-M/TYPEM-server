@@ -1,5 +1,8 @@
 package com.typem.server.domain.test.service;
 
+import com.typem.server.domain.ai.dto.AiDraft;
+import com.typem.server.domain.ai.dto.AiQuestionRequest;
+import com.typem.server.domain.major.entity.Major;
 import com.typem.server.domain.major.entity.Track;
 import com.typem.server.domain.result.repository.ResultRepository;
 import com.typem.server.domain.test.dto.AnswerRequest;
@@ -18,6 +21,7 @@ import com.typem.server.domain.test.repository.TestQuestionRepository;
 import com.typem.server.global.exception.BusinessException;
 import com.typem.server.global.exception.ErrorCode;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,13 +52,50 @@ public class TestService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.TEST_NOT_FOUND));
     }
 
+    /**
+     * 이 답을 저장하면 AI 문항을 낼 차례인지 미리 보고, AI 서버에 보낼 요청을 준다. 저장하지는 않는다.
+     *
+     * <p>잘못된 요청이면 비어 있다. 에러는 {@link #answer}가 준다.
+     */
+    @Transactional(readOnly = true)
+    public Optional<AiQuestionRequest> findNextAiQuestion(String testId, AnswerRequest request) {
+        // 타입이 정해진 직후에는 전공마다 기본 문항을 먼저 내므로 세부 검사 중일 때만 본다.
+        AptitudeTest test = testRepository.findById(testId).orElse(null);
+        if (test == null || test.getPhase() != TestPhase.MAJOR || !isAnswer(request)) {
+            return Optional.empty();
+        }
+        TestQuestions questions = findQuestions(test);
+        boolean changed =
+                questions
+                        .find(request.questionId())
+                        .filter(question -> !question.isTypeQuestion())
+                        .filter(question -> !request.answer().equals(question.getAnswer()))
+                        .isPresent();
+        if (!changed || resultRepository.existsByTestId(testId)) {
+            return Optional.empty();
+        }
+        TestQuestions next = questions.withAnswer(request.questionId(), request.answer());
+        if (next.pending().isPresent() || scoreCalculator.isFinished(next.majorAnswers())) {
+            return Optional.empty();
+        }
+        return aiRequest(majorQuestionSelector.selectNext(test, next).getMajor(), next);
+    }
+
     public AnswerResponse answer(String testId, AnswerRequest request) {
+        return answer(testId, request, null);
+    }
+
+    /**
+     * @param draft AI가 미리 만든 다음 문항. 없으면 null이고 기본 문항을 낸다.
+     */
+    public AnswerResponse answer(
+            String testId, AnswerRequest request, AiDraft<AiQuestionRequest> draft) {
         AptitudeTest test =
                 testRepository
                         .findByIdForUpdate(testId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.TEST_NOT_FOUND));
         if (isAnswer(request)) {
-            answerQuestion(test, request.questionId(), request.answer());
+            answerQuestion(test, request.questionId(), request.answer(), draft);
         } else if (isTypeChoice(request)) {
             chooseType(test, request.chosenType());
         } else {
@@ -75,7 +116,8 @@ public class TestService {
                 && request.chosenType() != null;
     }
 
-    private void answerQuestion(AptitudeTest test, Long questionId, Integer answer) {
+    private void answerQuestion(
+            AptitudeTest test, Long questionId, Integer answer, AiDraft<AiQuestionRequest> draft) {
         TestQuestions questions = findQuestions(test);
         TestQuestion question =
                 questions
@@ -92,7 +134,7 @@ public class TestService {
             throw new BusinessException(ErrorCode.TEST_ALREADY_COMPLETED);
         }
         question.answer(answer);
-        askNext(test, questions);
+        askNext(test, questions, draft);
     }
 
     private void chooseType(AptitudeTest test, Track chosenType) {
@@ -105,11 +147,12 @@ public class TestService {
             throw new BusinessException(ErrorCode.TYPE_CHOICE_NOT_ALLOWED);
         }
         test.chooseTrack(chosenType);
-        askMajorQuestion(test, questions);
+        askMajorQuestion(test, questions, null);
     }
 
     /** 답하지 않은 문항이 없으면 다음 문항을 낸다. 동점이거나 검사가 끝났으면 내지 않는다. */
-    private void askNext(AptitudeTest test, TestQuestions questions) {
+    private void askNext(
+            AptitudeTest test, TestQuestions questions, AiDraft<AiQuestionRequest> draft) {
         if (questions.pending().isPresent()) {
             return;
         }
@@ -122,7 +165,7 @@ public class TestService {
         }
         if (test.getPhase() == TestPhase.MAJOR
                 && !scoreCalculator.isFinished(questions.majorAnswers())) {
-            askMajorQuestion(test, questions);
+            askMajorQuestion(test, questions, draft);
         }
     }
 
@@ -136,8 +179,22 @@ public class TestService {
         testQuestionRepository.save(next);
     }
 
-    private void askMajorQuestion(AptitudeTest test, TestQuestions asked) {
-        testQuestionRepository.save(majorQuestionSelector.selectNext(test, asked));
+    private void askMajorQuestion(
+            AptitudeTest test, TestQuestions asked, AiDraft<AiQuestionRequest> draft) {
+        TestQuestion next = majorQuestionSelector.selectNext(test, asked);
+        // AI를 기다리는 동안 다른 답이 바뀌었으면 만들어 둔 문항을 버리고 기본 문항을 낸다.
+        if (draft != null && aiRequest(next.getMajor(), asked).filter(draft::matches).isPresent()) {
+            next = TestQuestion.fromAi(test, asked.nextNumber(), next.getMajor(), draft.text());
+        }
+        testQuestionRepository.save(next);
+    }
+
+    /** 전공마다 첫 문항은 기본 문항으로 내고, 그 답을 바탕으로 두 번째부터 AI 문항을 낸다. */
+    private static Optional<AiQuestionRequest> aiRequest(Major major, TestQuestions asked) {
+        if (major.getDescription() == null || !asked.hasAnswered(major)) {
+            return Optional.empty();
+        }
+        return Optional.of(AiQuestionRequest.of(major, asked));
     }
 
     private TestState currentState(AptitudeTest test) {
