@@ -15,10 +15,10 @@ public class ScoreCalculator {
     public static final int TYPE_QUESTIONS = 12;
     public static final int MIN_MAJOR_QUESTIONS = 12;
     public static final int MAX_MAJOR_QUESTIONS = 20;
+    public static final int MIN_ANSWERS_TO_SCORE = 2;
 
     private static final int NEUTRAL_ANSWER = 3;
     private static final int MAX_ANSWER = 5;
-    private static final int MIN_ANSWERS_TO_SCORE = 2;
     private static final int MIN_SCORED_MAJORS = 3;
     private static final int DECISIVE_GAP = 20;
 

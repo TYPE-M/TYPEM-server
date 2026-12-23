@@ -2,8 +2,11 @@ package com.typem.server.domain.test.repository;
 
 import com.typem.server.domain.major.entity.Track;
 import com.typem.server.domain.test.entity.Question;
+import jakarta.persistence.LockModeType;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -20,4 +23,27 @@ public interface QuestionRepository extends JpaRepository<Question, String> {
             "SELECT q FROM Question q JOIN FETCH q.major m WHERE m.track = :track AND q.active = true"
                     + " ORDER BY m.sortOrder, q.sortOrder")
     List<Question> findMajorQuestions(@Param("track") Track track);
+
+    /** 조건이 null이면 거르지 않는다. 성향 문항, 전공 순서로 준다. */
+    @Query(
+            """
+            SELECT q FROM Question q
+            LEFT JOIN q.major m
+            WHERE (:track IS NULL OR q.track = :track)
+            AND (:majorId IS NULL OR m.id = :majorId)
+            AND (:active IS NULL OR q.active = :active)
+            ORDER BY m.sortOrder, q.track, q.sortOrder
+            """)
+    List<Question> search(
+            @Param("track") Track track,
+            @Param("majorId") String majorId,
+            @Param("active") Boolean active);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT q FROM Question q WHERE q.id = :id")
+    Optional<Question> findByIdForUpdate(@Param("id") String id);
+
+    /** 전공의 마지막 문항 순서. 문항이 없으면 0이다. */
+    @Query("SELECT COALESCE(MAX(q.sortOrder), 0) FROM Question q WHERE q.major.id = :majorId")
+    int findLastSortOrder(@Param("majorId") String majorId);
 }
