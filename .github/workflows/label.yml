@@ -2,12 +2,11 @@ name: Label
 
 # 이슈와 PR 제목의 "[타입] 내용"을 보고 라벨을 붙인다.
 #
-# pull_request_target은 포크에서 온 PR에도 라벨을 붙이기 위해 쓴다.
-# 쓰기 권한으로 실행되므로 이 워크플로우에서 PR의 코드를 체크아웃하거나 실행하지 않는다.
+# 포크에서 온 PR은 쓰기 권한이 없어 건너뛴다. 이 워크플로우에서 PR의 코드를 체크아웃하지 않는다.
 on:
   issues:
     types: [opened, edited]
-  pull_request_target:
+  pull_request:
     types: [opened, edited]
 
 permissions: {}
@@ -18,8 +17,10 @@ concurrency:
 
 jobs:
   label:
-    # 본문만 고친 경우에는 실행하지 않는다.
-    if: github.event.action == 'opened' || github.event.changes.title
+    # 본문만 고친 경우와 포크에서 온 PR은 실행하지 않는다.
+    if: >-
+      (github.event.action == 'opened' || github.event.changes.title) &&
+      (github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
