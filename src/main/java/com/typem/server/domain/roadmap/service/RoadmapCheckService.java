@@ -1,6 +1,7 @@
 package com.typem.server.domain.roadmap.service;
 
 import com.typem.server.domain.major.repository.MajorRepository;
+import com.typem.server.domain.roadmap.dto.MyRoadmapsResponse;
 import com.typem.server.domain.roadmap.dto.RoadmapCheckResponse;
 import com.typem.server.domain.roadmap.dto.RoadmapProgressResponse;
 import com.typem.server.domain.roadmap.entity.RoadmapCheck;
@@ -25,6 +26,10 @@ public class RoadmapCheckService {
     private final RoadmapItemRepository roadmapItemRepository;
     private final MajorRepository majorRepository;
     private final UserRepository userRepository;
+
+    public MyRoadmapsResponse getMyRoadmaps(Long userId) {
+        return new MyRoadmapsResponse(roadmapCheckRepository.findMyRoadmaps(userId));
+    }
 
     public RoadmapProgressResponse getProgress(Long userId, String majorId) {
         validateMajor(majorId);

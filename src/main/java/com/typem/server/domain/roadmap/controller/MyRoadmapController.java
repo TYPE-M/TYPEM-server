@@ -1,5 +1,6 @@
 package com.typem.server.domain.roadmap.controller;
 
+import com.typem.server.domain.roadmap.dto.MyRoadmapsResponse;
 import com.typem.server.domain.roadmap.dto.RoadmapCheckRequest;
 import com.typem.server.domain.roadmap.dto.RoadmapCheckResponse;
 import com.typem.server.domain.roadmap.dto.RoadmapProgressResponse;
@@ -23,6 +24,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class MyRoadmapController {
 
     private final RoadmapCheckService roadmapCheckService;
+
+    @Operation(summary = "내 로드맵 목록 조회", description = "하나라도 체크한 전공을 최근에 체크한 순서로 준다.")
+    @GetMapping
+    public MyRoadmapsResponse getMyRoadmaps(@AuthenticationPrincipal Long userId) {
+        return roadmapCheckService.getMyRoadmaps(userId);
+    }
 
     @Operation(summary = "전공 로드맵 진행 상황 조회", description = "체크한 항목을 로드맵 순서대로 준다.")
     @GetMapping("/{majorId}/progress")

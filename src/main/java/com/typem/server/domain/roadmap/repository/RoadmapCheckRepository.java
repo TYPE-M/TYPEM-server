@@ -1,5 +1,6 @@
 package com.typem.server.domain.roadmap.repository;
 
+import com.typem.server.domain.roadmap.dto.MyRoadmapsResponse.MyRoadmap;
 import com.typem.server.domain.roadmap.entity.RoadmapCheck;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -27,4 +28,22 @@ public interface RoadmapCheckRepository extends JpaRepository<RoadmapCheck, Long
             ORDER BY s.stageNumber, i.sortOrder, i.id
             """)
     List<String> findCheckedItemIds(@Param("userId") Long userId, @Param("majorId") String majorId);
+
+    /** 하나라도 체크한 전공을 가장 최근에 체크한 순서로 준다. */
+    @Query(
+            """
+            SELECT new com.typem.server.domain.roadmap.dto.MyRoadmapsResponse$MyRoadmap(
+                m.id,
+                m.name,
+                COUNT(c),
+                (SELECT COUNT(total) FROM RoadmapItem total WHERE total.stage.major.id = m.id))
+            FROM RoadmapCheck c
+            JOIN c.item i
+            JOIN i.stage s
+            JOIN s.major m
+            WHERE c.user.id = :userId
+            GROUP BY m.id, m.name, m.sortOrder
+            ORDER BY MAX(c.createdAt) DESC, m.sortOrder
+            """)
+    List<MyRoadmap> findMyRoadmaps(@Param("userId") Long userId);
 }
