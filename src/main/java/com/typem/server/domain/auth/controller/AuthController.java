@@ -39,11 +39,13 @@ public class AuthController {
         return authService.createAuthorizeUrl();
     }
 
-    @Operation(summary = "DataGSM 로그인", description = "DataGSM에서 받은 code로 로그인한다.")
+    @Operation(
+            summary = "DataGSM 로그인",
+            description = "DataGSM에서 받은 code로 로그인한다. anonymousTestIds를 보내면 주인 없는 결과를 내 결과로 연결한다.")
     @SecurityRequirements
     @PostMapping("/datagsm/callback")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request.code());
+        return authService.login(request.code(), request.anonymousTestIds());
     }
 
     @Operation(summary = "토큰 재발급", description = "보낸 refresh 토큰은 더 쓸 수 없고, 새 토큰을 준다.")

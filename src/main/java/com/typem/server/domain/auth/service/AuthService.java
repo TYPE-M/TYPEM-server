@@ -3,15 +3,19 @@ package com.typem.server.domain.auth.service;
 import com.typem.server.domain.auth.dto.AuthorizeUrlResponse;
 import com.typem.server.domain.auth.dto.DataGsmAccount;
 import com.typem.server.domain.auth.dto.LoginResponse;
+import com.typem.server.domain.result.service.ResultService;
 import com.typem.server.domain.user.entity.User;
 import com.typem.server.domain.user.repository.UserRepository;
 import com.typem.server.global.security.SecureTokens;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -19,6 +23,7 @@ public class AuthService {
     private final DataGsmLoginClient dataGsmLoginClient;
     private final UserRepository userRepository;
     private final TokenService tokenService;
+    private final ResultService resultService;
     private final TransactionTemplate transactionTemplate;
 
     public AuthorizeUrlResponse createAuthorizeUrl() {
@@ -26,9 +31,30 @@ public class AuthService {
         return new AuthorizeUrlResponse(dataGsmLoginClient.createAuthorizeUrl(state), state);
     }
 
-    /** DataGSM 응답을 기다리는 동안 DB 연결을 잡지 않도록, 저장하는 부분만 트랜잭션으로 묶는다. */
-    public LoginResponse login(String code) {
+    /**
+     * DataGSM 응답을 기다리는 동안 DB 연결을 잡지 않도록, 저장하는 부분만 트랜잭션으로 묶는다.
+     *
+     * @param anonymousTestIds 로그인 전에 한 검사. 없으면 null
+     */
+    public LoginResponse login(String code, List<String> anonymousTestIds) {
         DataGsmAccount account = dataGsmLoginClient.fetchAccount(code);
+        LoginResponse response = saveLoginWithRetry(account);
+        if (anonymousTestIds != null) {
+            claimResults(response.user().id(), anonymousTestIds);
+        }
+        return response;
+    }
+
+    /** 로그인은 이미 저장됐으므로, 결과를 옮기지 못해도 로그인은 성공으로 끝낸다. */
+    private void claimResults(Long userId, List<String> anonymousTestIds) {
+        try {
+            resultService.claimResults(userId, anonymousTestIds);
+        } catch (RuntimeException e) {
+            log.error("로그인 전 검사 결과를 옮기지 못했다", e);
+        }
+    }
+
+    private LoginResponse saveLoginWithRetry(DataGsmAccount account) {
         try {
             return saveLogin(account);
         } catch (DataIntegrityViolationException e) {

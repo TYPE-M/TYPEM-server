@@ -19,8 +19,10 @@ import com.typem.server.global.exception.ErrorCode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -84,6 +86,14 @@ public class ResultService {
         resultRepository.flush();
         testQuestionRepository.deleteAllInTest(test.getId());
         testRepository.delete(test);
+    }
+
+    /** 로그인 전에 한 검사의 결과를 사용자에게 연결한다. 옮길 수 없는 검사는 건너뛴다. */
+    public void claimResults(Long userId, Collection<String> testIds) {
+        List<String> ids = testIds.stream().filter(Objects::nonNull).toList();
+        if (!ids.isEmpty()) {
+            assignOwner(userId, ids);
+        }
     }
 
     private void assignOwner(Long userId, List<String> testIds) {
