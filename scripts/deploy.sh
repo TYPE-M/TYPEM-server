@@ -10,6 +10,7 @@ umask 077
 
 HEALTH_URL=http://127.0.0.1:8080/actuator/health
 HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-180}
+export AI_IMAGE=${AI_IMAGE:-ghcr.io/type-m/typem-ai:latest}
 
 # 마지막으로 health를 통과한 배포와 그 직전 배포
 CURRENT=current
@@ -25,11 +26,15 @@ compose() {
 }
 
 pull_image() {
-    local image=$1 user=$2 token=$3
-    if docker image inspect "$image" >/dev/null 2>&1; then
+    if docker image inspect "$1" >/dev/null 2>&1; then
         log "이미 받은 이미지입니다."
         return
     fi
+    pull "$@"
+}
+
+pull() {
+    local image=$1 user=$2 token=$3
     # 로그인 정보가 VM에 남지 않도록 임시 폴더를 쓰고 지운다.
     local config status=0
     config=$(mktemp -d)
@@ -110,6 +115,26 @@ clean_images() {
     done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' "$repository")
 }
 
+# AI 서버를 켠다. 없어도 기본 문항으로 돌아가므로, 실패해도 배포를 실패로 처리하지 않는다.
+start_ai() {
+    local server_image=$1 user=$2 token=$3 name
+    for name in AI_SERVER_KEY CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN CLOUDFLARE_MODEL; do
+        if ! grep -qE "^$name=.+" .env; then
+            log "AI 서버를 켜지 않습니다. .env에 $name이 없습니다."
+            return
+        fi
+    done
+    pull "$AI_IMAGE" "$user" "$token" >/dev/null 2>&1 ||
+        log "AI 서버 이미지를 새로 받지 못했습니다. 이미 받은 이미지가 있으면 그것을 씁니다."
+    if docker image inspect "$AI_IMAGE" >/dev/null 2>&1 &&
+        compose next/docker-compose.prod.yml "$server_image" up -d ai >/dev/null 2>&1; then
+        log "AI 서버를 켰습니다."
+        docker image prune -f --filter label=org.opencontainers.image.source=https://github.com/TYPE-M/TYPEM-ai >/dev/null || true
+    else
+        log "AI 서버를 켜지 못했습니다. 기본 문항으로 동작합니다."
+    fi
+}
+
 main() {
     local image=${1:?이미지를 입력해 주세요} user=${2:-} token=""
     if [[ -n $user ]]; then
@@ -135,6 +160,7 @@ main() {
     if start next/docker-compose.prod.yml "$image"; then
         record "$image"
         clean_images "$image"
+        start_ai "$image" "$user" "$token"
         log "배포를 마쳤습니다."
     else
         log "배포에 실패했습니다."

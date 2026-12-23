@@ -74,7 +74,10 @@ DATAGSM_CLIENT_ID=
 DATAGSM_CLIENT_SECRET=
 DATAGSM_REDIRECT_URI=
 DATAGSM_ADMIN_REDIRECT_URI=
-LLM_API_KEY=
+AI_SERVER_KEY=
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_API_TOKEN=
+CLOUDFLARE_MODEL=
 FRONTEND_URL=
 EOF
 nano .env
@@ -82,7 +85,7 @@ nano .env
 
 - `FRONTEND_URL`은 꼭 채워야 합니다. 프론트 주소를 끝에 `/` 없이 적습니다.
 - 나머지 빈 값은 해당 기능을 배포할 때 채웁니다.
-- 값에 `$`, `#`, 따옴표, 공백이 들어 있으면 작은따옴표로 감쌉니다. 예: `LLM_API_KEY='값'`
+- 값에 `$`, `#`, 따옴표, 공백이 들어 있으면 작은따옴표로 감쌉니다. 예: `CLOUDFLARE_API_TOKEN='값'`
 - 이 파일은 VM에만 둡니다. GitHub나 메신저에 올리지 않습니다.
 
 ### 4. 배포 키 만들기 (내 PC에서)
@@ -150,6 +153,24 @@ GSMSV 콘솔의 HTTPS 탭에서 서브도메인과 내부 포트 `8080`을 등�
 ```
 https://<서브도메인>.https.gsmsv.site/actuator/health
 ```
+
+## AI 서버 켜기
+
+AI 서버([TYPEM-ai](https://github.com/TYPE-M/TYPEM-ai))는 배포할 때 같은 VM에 함께 켜집니다. 켜지지 않아도 배포는 성공하고, 기본 문항과 기본 추천 이유로 동작합니다.
+
+1. **이미지 권한 (처음 한 번):** GitHub의 TYPE-M 조직 → **Packages → typem-ai → Package settings → Manage Actions access**에서 `TYPEM-server`를 `Read`로 추가합니다.
+2. **VM의 `~/typem/.env`에 추가:** 이미 있는 이름은 값만 채웁니다. `AI_SERVER_KEY`는 `openssl rand -hex 32`로 만듭니다.
+
+```
+AI_SERVER_KEY=
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_API_TOKEN=
+CLOUDFLARE_MODEL=@cf/google/gemma-4-26b-a4b-it
+```
+
+3. **Actions → Deploy → Run workflow**로 다시 배포합니다. 로그에 `AI 서버를 켰습니다.`가 나오면 됩니다.
+
+TYPEM-ai를 고쳤을 때도 이미지가 올라간 뒤 Deploy를 다시 실행하면 새 이미지로 바뀝니다. 문제가 있으면 VM에서 `docker logs --tail 100 typem-ai-1`을 봅니다.
 
 ## 30일마다: VM 연장
 

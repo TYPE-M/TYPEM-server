@@ -10,7 +10,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 dir=$(mktemp -d)
 
 cleanup() {
-    SERVER_IMAGE=$image docker compose --env-file "$dir/.env" -f "$root/docker-compose.prod.yml" down -v || true
+    SERVER_IMAGE=$image docker compose --env-file "$dir/.env" -f "$root/docker-compose.prod.yml" --profile ai down -v || true
 }
 trap cleanup EXIT
 
@@ -36,7 +36,6 @@ JWT_SECRET=$(openssl rand -hex 32)
 DATAGSM_CLIENT_ID=
 DATAGSM_CLIENT_SECRET=
 DATAGSM_REDIRECT_URI=
-LLM_API_KEY=
 FRONTEND_URL=http://localhost:3000
 EOF
 
@@ -80,6 +79,29 @@ deploy "$repository:v3" || fail "v3 배포 실패"
 exists "$repository:v3" || fail "실행 중인 이미지가 지워졌습니다"
 exists "$repository:v2" || fail "되돌리기용 이미지가 지워졌습니다"
 if exists "$repository:v1"; then fail "오래된 이미지가 남아 있습니다"; fi
+
+echo "== AI 서버 설정이 없으면 켜지 않는다"
+[[ -z $(docker ps -aq --filter name=typem-ai-1) ]] || fail "AI 서버가 켜졌습니다"
+
+echo "== AI 서버 이미지를 받지 못해도 배포는 성공한다"
+cat >>"$dir/.env" <<EOF
+AI_SERVER_KEY=test
+CLOUDFLARE_ACCOUNT_ID=test
+CLOUDFLARE_API_TOKEN=test
+CLOUDFLARE_MODEL=test
+EOF
+AI_IMAGE=$repository-ai:missing deploy "$repository:v3" || fail "AI 서버 때문에 배포가 실패했습니다"
+healthy || fail "AI 서버 이미지가 없을 때 health 실패"
+
+echo "== AI 서버를 켜고, 포트는 열지 않는다"
+docker build -q -t "$repository-ai:stub" - >/dev/null <<EOF
+FROM $image
+ENTRYPOINT ["sleep", "600"]
+EOF
+AI_IMAGE=$repository-ai:stub deploy "$repository:v3" || fail "AI 서버를 켠 배포 실패"
+[[ $(docker inspect -f '{{.State.Running}}' typem-ai-1) == true ]] || fail "AI 서버가 켜지지 않았습니다"
+[[ -z $(docker port typem-ai-1) ]] || fail "AI 서버 포트가 열려 있습니다"
+healthy || fail "AI 서버를 켠 뒤 health 실패"
 
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}'
 echo "모든 배포 검사를 통과했습니다."
