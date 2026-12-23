@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+  # 배포 워크플로우(deploy.yml)가 배포 전에 같은 검사를 돌린다.
+  workflow_call:
 
 permissions:
   contents: read
@@ -34,3 +36,24 @@ jobs:
 
       - name: 빌드
         run: ./gradlew build
+
+  # 운영용 이미지와 compose로 서버를 실제로 띄워 Flyway, 배포, 되돌리기를 검사한다.
+  deploy-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: 이미지 빌드
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: typem-server:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: 배포와 되돌리기 검사
+        run: scripts/deploy-test.sh typem-server:ci
