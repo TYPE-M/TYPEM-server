@@ -16,7 +16,7 @@ class SampleController {
 
     record SampleRequest(@NotBlank String name) {}
 
-    @GetMapping({"/majors/sample", "/admin/sample", "/users/me", "/users/me/sample"})
+    @GetMapping({"/majors/sample", "/admin/sample", "/users/me/sample"})
     String ok() {
         return "ok";
     }
