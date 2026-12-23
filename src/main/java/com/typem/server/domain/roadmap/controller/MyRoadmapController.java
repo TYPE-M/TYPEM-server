@@ -1,0 +1,36 @@
+package com.typem.server.domain.roadmap.controller;
+
+import com.typem.server.domain.roadmap.dto.RoadmapCheckRequest;
+import com.typem.server.domain.roadmap.dto.RoadmapCheckResponse;
+import com.typem.server.domain.roadmap.service.RoadmapCheckService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "내 로드맵")
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/users/me/roadmaps")
+public class MyRoadmapController {
+
+    private final RoadmapCheckService roadmapCheckService;
+
+    @Operation(
+            summary = "로드맵 항목 체크",
+            description = "done이 true면 체크하고 false면 해제한다. 여러 번 보내도 결과가 같다.")
+    @PutMapping("/{majorId}/items/{itemId}")
+    public RoadmapCheckResponse check(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable String majorId,
+            @PathVariable String itemId,
+            @Valid @RequestBody RoadmapCheckRequest request) {
+        return roadmapCheckService.check(userId, majorId, itemId, request.done());
+    }
+}
