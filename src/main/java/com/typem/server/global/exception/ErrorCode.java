@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
     INVALID_INPUT(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
     QUESTION_NOT_IN_TEST(HttpStatus.BAD_REQUEST, "이 검사에서 낸 문항이 아닙니다."),
+    DUPLICATE_ROADMAP_ITEM(HttpStatus.BAD_REQUEST, "같은 로드맵 항목이 두 번 들어 있습니다."),
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
     INVALID_AUTH_CODE(HttpStatus.UNAUTHORIZED, "로그인 코드가 올바르지 않거나 만료되었습니다."),
     INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "다시 로그인해 주세요."),

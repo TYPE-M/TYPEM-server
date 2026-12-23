@@ -1,10 +1,21 @@
 package com.typem.server.domain.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
 import com.typem.server.domain.admin.dto.CreateQuestionRequest;
 import com.typem.server.domain.admin.dto.UpdateQuestionRequest;
+import com.typem.server.domain.admin.dto.UpdateRoadmapRequest;
 import com.typem.server.domain.admin.service.AdminQuestionService;
+import com.typem.server.domain.admin.service.AdminRoadmapService;
+import com.typem.server.domain.roadmap.dto.RoadmapResponse;
+import com.typem.server.domain.roadmap.repository.RoadmapCheckRepository;
+import com.typem.server.domain.roadmap.service.RoadmapCheckService;
+import com.typem.server.domain.roadmap.service.RoadmapService;
+import com.typem.server.domain.user.entity.User;
+import com.typem.server.domain.user.repository.UserRepository;
 import com.typem.server.global.exception.BusinessException;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +29,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.jdbc.Sql;
 
 /** 트랜잭션을 나눠 확인하므로 @Transactional을 쓰지 않고, 끝나면 데이터를 지운다. */
@@ -33,6 +46,11 @@ import org.springframework.test.context.jdbc.Sql;
 class AdminTransactionTest {
 
     @Autowired private AdminQuestionService adminQuestionService;
+    @Autowired private AdminRoadmapService adminRoadmapService;
+    @Autowired private RoadmapService roadmapService;
+    @Autowired private RoadmapCheckService roadmapCheckService;
+    @Autowired private UserRepository userRepository;
+    @MockitoSpyBean private RoadmapCheckRepository roadmapCheckRepository;
 
     @Test
     @DisplayName("동시에 여러 문항을 꺼도 활성 문항이 20개 아래로 내려가지 않는다")
@@ -64,6 +82,32 @@ class AdminTransactionTest {
 
         assertThat(runTogether(List.of(create, create, create, create)))
                 .containsExactlyInAnyOrder("backend-4", "backend-5", "backend-6", "backend-7");
+    }
+
+    @Test
+    @DisplayName("로드맵을 고치다 실패하면 이미 바꾼 내용까지 모두 되돌린다")
+    void rollback() {
+        Long userId = userRepository.save(User.create(1L, "김학생", 1)).getId();
+        roadmapCheckService.check(userId, "backend", "be-1-2", true);
+        RoadmapResponse before = roadmapService.getRoadmap("backend");
+        doThrow(new QueryTimeoutException("시간 초과"))
+                .when(roadmapCheckRepository)
+                .deleteAllByItems(any());
+        List<UpdateRoadmapRequest.Stage> stages = new ArrayList<>();
+        for (int number = 1; number <= 7; number++) {
+            String itemId = number == 1 ? "be-1-1" : null;
+            stages.add(
+                    new UpdateRoadmapRequest.Stage(
+                            "새 단계", List.of(new UpdateRoadmapRequest.Item(itemId, "새 항목", null))));
+        }
+
+        assertThatThrownBy(() ->
+                        adminRoadmapService.update("backend", new UpdateRoadmapRequest(stages)))
+                .isInstanceOf(QueryTimeoutException.class);
+
+        assertThat(roadmapService.getRoadmap("backend")).isEqualTo(before);
+        assertThat(roadmapCheckService.getProgress(userId, "backend").checkedItemIds())
+                .containsExactly("be-1-2");
     }
 
     private String deactivate(String questionId) {

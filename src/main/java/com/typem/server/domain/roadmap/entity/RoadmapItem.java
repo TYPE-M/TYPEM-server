@@ -39,6 +39,28 @@ public class RoadmapItem extends BaseEntity {
     @Column(nullable = false)
     private int sortOrder;
 
+    private RoadmapItem(String id) {
+        this.id = id;
+    }
+
+    public static RoadmapItem create(String id) {
+        return new RoadmapItem(id);
+    }
+
+    /** 내용과 위치를 바꾼다. id는 그대로라 체크 기록이 유지된다. 추천 자료는 둘 다 있거나 둘 다 null이다. */
+    public void update(
+            RoadmapStage stage,
+            int sortOrder,
+            String content,
+            String resourceTitle,
+            String resourceUrl) {
+        this.stage = stage;
+        this.sortOrder = sortOrder;
+        this.content = content;
+        this.resourceTitle = resourceTitle;
+        this.resourceUrl = resourceUrl;
+    }
+
     public boolean hasResource() {
         return resourceUrl != null;
     }
