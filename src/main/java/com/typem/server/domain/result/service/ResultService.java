@@ -1,6 +1,7 @@
 package com.typem.server.domain.result.service;
 
 import com.typem.server.domain.major.entity.Major;
+import com.typem.server.domain.result.dto.MyResultsResponse;
 import com.typem.server.domain.result.dto.ResultResponse;
 import com.typem.server.domain.result.entity.Result;
 import com.typem.server.domain.result.entity.ResultScore;
@@ -64,6 +65,11 @@ public class ResultService {
                 .findWithScoresById(resultId)
                 .map(ResultResponse::from)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESULT_NOT_FOUND));
+    }
+
+    @Transactional(readOnly = true)
+    public MyResultsResponse getMyResults(Long userId) {
+        return MyResultsResponse.from(resultRepository.findAllWithScoresByUserId(userId));
     }
 
     private void assignOwner(Long userId, List<String> testIds) {
