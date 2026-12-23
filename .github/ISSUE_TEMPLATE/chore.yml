@@ -1,0 +1,32 @@
+# 제목의 타입을 바꿔 쓰는 양식이라 라벨을 여기서 정하지 않는다. label.yml이 제목을 보고 붙인다.
+name: 설정 및 기타 작업
+description: 설정, 리팩토링, 문서, 테스트 등 나머지 작업에 씁니다.
+title: "[chore] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        작업에 맞게 제목의 타입을 바꿔 주세요. 라벨은 제목을 보고 자동으로 붙습니다.
+
+        | 제목 | 언제 |
+        |---|---|
+        | `[chore]` | 빌드, 설정 파일 수정 |
+        | `[refactor]` | 기능 변경 없는 코드 리팩토링 |
+        | `[style]` | 코드 스타일 변경 (공백, 세미콜론 등) |
+        | `[docs]` | 문서 수정 |
+        | `[test]` | 테스트 코드 추가/수정 |
+  - type: textarea
+    id: summary
+    attributes:
+      label: 개요
+      description: 무엇을 왜 하는지 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: 작업 내용
+      value: |
+        - [ ] 
+    validations:
+      required: true
