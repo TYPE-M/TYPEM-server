@@ -42,7 +42,7 @@ public class Result extends BaseEntity {
     @JoinColumn(name = "test_id", nullable = false, updatable = false, unique = true)
     private AptitudeTest test;
 
-    /** 로그인하지 않고 만든 결과면 null이다. */
+    /** 로그인하지 않고 만든 결과면 null이다. ResultRepository.assignOwner로만 바꾼다. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;
@@ -68,13 +68,5 @@ public class Result extends BaseEntity {
 
     public static Result create(AptitudeTest test, List<ResultScore> scores, String reason) {
         return new Result(test, scores, reason);
-    }
-
-    public boolean hasOwner() {
-        return user != null;
-    }
-
-    public void assignOwner(User user) {
-        this.user = user;
     }
 }
