@@ -10,6 +10,9 @@ spring:
     password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
+    hibernate:
+      # 테이블은 Flyway(db/migration)가 만들고, 여기서는 엔티티와 맞는지만 확인한다.
+      ddl-auto: validate
 
 management:
   endpoints:
