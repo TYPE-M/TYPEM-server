@@ -2,6 +2,7 @@ package com.typem.server.domain.auth.service;
 
 import com.typem.server.domain.auth.dto.AuthorizeUrlResponse;
 import com.typem.server.domain.auth.dto.DataGsmAccount;
+import com.typem.server.domain.auth.dto.LoginClient;
 import com.typem.server.domain.auth.dto.LoginResponse;
 import com.typem.server.domain.result.service.ResultService;
 import com.typem.server.domain.user.entity.User;
@@ -26,9 +27,10 @@ public class AuthService {
     private final ResultService resultService;
     private final TransactionTemplate transactionTemplate;
 
-    public AuthorizeUrlResponse createAuthorizeUrl() {
+    public AuthorizeUrlResponse createAuthorizeUrl(LoginClient client) {
         String state = SecureTokens.generate();
-        return new AuthorizeUrlResponse(dataGsmLoginClient.createAuthorizeUrl(state), state);
+        return new AuthorizeUrlResponse(
+                dataGsmLoginClient.createAuthorizeUrl(client, state), state);
     }
 
     /**
@@ -36,8 +38,8 @@ public class AuthService {
      *
      * @param anonymousTestIds 로그인 전에 한 검사. 없으면 null
      */
-    public LoginResponse login(String code, List<String> anonymousTestIds) {
-        DataGsmAccount account = dataGsmLoginClient.fetchAccount(code);
+    public LoginResponse login(LoginClient client, String code, List<String> anonymousTestIds) {
+        DataGsmAccount account = dataGsmLoginClient.fetchAccount(client, code);
         LoginResponse response = saveLoginWithRetry(account);
         if (anonymousTestIds != null) {
             claimResults(response.user().id(), anonymousTestIds);

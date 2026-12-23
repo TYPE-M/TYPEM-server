@@ -4,11 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.typem.server.domain.auth.dto.DataGsmAccount;
+import com.typem.server.domain.auth.dto.LoginClient;
 import com.typem.server.global.config.AppProperties;
 import com.typem.server.global.exception.BusinessException;
 import com.typem.server.global.exception.ErrorCode;
 import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,12 +37,48 @@ class DataGsmLoginClientTest {
     @Test
     @DisplayName("로그인 주소에 state와 scope를 넣고 client secret은 넣지 않는다")
     void authorizeUrl() {
-        String url = client(() -> TOKEN, () -> "{}").createAuthorizeUrl("my-state");
+        String url =
+                client(() -> TOKEN, () -> "{}").createAuthorizeUrl(LoginClient.STUDENT, "my-state");
 
         assertThat(url)
                 .contains("state=my-state")
                 .contains("scope=datagsm%3Aaccount_read+datagsm%3Astudent_read")
                 .doesNotContain("my-secret");
+    }
+
+    @Test
+    @DisplayName("로그인을 시작한 웹에 맞는 주소로 돌아오게 하고, code를 바꿀 때도 같은 주소를 쓴다")
+    void redirectUri() {
+        List<String> bodies = new ArrayList<>();
+        DataGsmLoginClient client =
+                client(
+                        () -> TOKEN,
+                        () -> "{\"id\":9}",
+                        body -> bodies.add(URLDecoder.decode(body, StandardCharsets.UTF_8)));
+
+        for (LoginClient loginClient : LoginClient.values()) {
+            String port = loginClient == LoginClient.ADMIN ? "3001" : "3000";
+            assertThat(client.createAuthorizeUrl(loginClient, "my-state"))
+                    .contains("localhost%3A" + port + "%2Fcallback");
+            client.fetchAccount(loginClient, "my-code");
+            assertThat(bodies.getLast()).contains("localhost:" + port + "/callback");
+        }
+    }
+
+    @Test
+    @DisplayName("관리자 웹 주소만 비어 있으면 관리자 웹 로그인만 502를 준다")
+    void emptyAdminRedirectUri() {
+        DataGsmLoginClient client =
+                new DataGsmLoginClient(
+                        new AppProperties.DataGsm(
+                                "my-id", "my-secret", "http://localhost:3000", ""),
+                        () -> DataGsmOAuthClient.builder("my-id", "my-secret").build());
+
+        assertThat(client.createAuthorizeUrl(LoginClient.STUDENT, "my-state")).isNotBlank();
+        assertThatThrownBy(() -> client.createAuthorizeUrl(LoginClient.ADMIN, "my-state"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.DATAGSM_ERROR);
     }
 
     @Test
@@ -86,7 +128,7 @@ class DataGsmLoginClientTest {
     @DisplayName("설정 값이 비어 있으면 502를 준다")
     void emptyProperties() {
         DataGsmLoginClient client =
-                new DataGsmLoginClient(new AppProperties.DataGsm("", "", ""), () -> null);
+                new DataGsmLoginClient(new AppProperties.DataGsm("", "", "", ""), () -> null);
 
         assertError(client, ErrorCode.DATAGSM_ERROR);
     }
@@ -105,7 +147,7 @@ class DataGsmLoginClientTest {
     }
 
     private static DataGsmAccount fetch(String userInfo) {
-        return client(() -> TOKEN, () -> userInfo).fetchAccount("my-code");
+        return client(() -> TOKEN, () -> userInfo).fetchAccount(LoginClient.STUDENT, "my-code");
     }
 
     private static void assertDataGsmError(DataGsmException exception) {
@@ -119,13 +161,18 @@ class DataGsmLoginClientTest {
     }
 
     private static void assertError(DataGsmLoginClient client, ErrorCode errorCode) {
-        assertThatThrownBy(() -> client.fetchAccount("my-code"))
+        assertThatThrownBy(() -> client.fetchAccount(LoginClient.STUDENT, "my-code"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(errorCode);
     }
 
     private static DataGsmLoginClient client(Supplier<String> token, Supplier<String> userInfo) {
+        return client(token, userInfo, body -> {});
+    }
+
+    private static DataGsmLoginClient client(
+            Supplier<String> token, Supplier<String> userInfo, Consumer<String> tokenRequest) {
         HttpClient http =
                 new HttpClient() {
                     @Override
@@ -136,6 +183,7 @@ class DataGsmLoginClientTest {
 
                     @Override
                     public String post(String url, Map<String, String> headers, String body) {
+                        tokenRequest.accept(body);
                         return token.get();
                     }
 
@@ -148,7 +196,11 @@ class DataGsmLoginClientTest {
                     public void close() {}
                 };
         return new DataGsmLoginClient(
-                new AppProperties.DataGsm("my-id", "my-secret", "http://localhost:3000/callback"),
+                new AppProperties.DataGsm(
+                        "my-id",
+                        "my-secret",
+                        "http://localhost:3000/callback",
+                        "http://localhost:3001/callback"),
                 () -> DataGsmOAuthClient.builder("my-id", "my-secret").httpClient(http).build());
     }
 }

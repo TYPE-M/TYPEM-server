@@ -34,5 +34,7 @@ app:
     client-id: ${DATAGSM_CLIENT_ID}
     client-secret: ${DATAGSM_CLIENT_SECRET}
     redirect-uri: ${DATAGSM_REDIRECT_URI}
+    # 비어 있으면 관리자 웹 로그인만 되지 않는다.
+    admin-redirect-uri: ${DATAGSM_ADMIN_REDIRECT_URI:}
   llm:
     api-key: ${LLM_API_KEY}

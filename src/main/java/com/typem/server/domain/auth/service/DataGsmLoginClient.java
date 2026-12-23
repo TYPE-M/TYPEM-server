@@ -1,6 +1,7 @@
 package com.typem.server.domain.auth.service;
 
 import com.typem.server.domain.auth.dto.DataGsmAccount;
+import com.typem.server.domain.auth.dto.LoginClient;
 import com.typem.server.global.config.AppProperties;
 import com.typem.server.global.exception.BusinessException;
 import com.typem.server.global.exception.ErrorCode;
@@ -52,17 +53,17 @@ public class DataGsmLoginClient {
         this.clientFactory = clientFactory;
     }
 
-    public String createAuthorizeUrl(String state) {
-        return client().createAuthorizationUrl(properties.redirectUri())
+    public String createAuthorizeUrl(LoginClient loginClient, String state) {
+        return client().createAuthorizationUrl(redirectUri(loginClient))
                 .state(state)
                 .scopes(SCOPES)
                 .build();
     }
 
     /** code로 DataGSM 계정 정보를 가져온다. code가 잘못됐으면 401, 그 밖의 문제는 502로 던진다. */
-    public DataGsmAccount fetchAccount(String code) {
+    public DataGsmAccount fetchAccount(LoginClient loginClient, String code) {
         DataGsmOAuthClient oauthClient = client();
-        String accessToken = exchangeCode(oauthClient, code);
+        String accessToken = exchangeCode(oauthClient, code, redirectUri(loginClient));
         try {
             UserInfo userInfo = oauthClient.getUserInfo(accessToken);
             if (userInfo == null || userInfo.getId() == null) {
@@ -75,9 +76,9 @@ public class DataGsmLoginClient {
         }
     }
 
-    private String exchangeCode(DataGsmOAuthClient oauthClient, String code) {
+    private String exchangeCode(DataGsmOAuthClient oauthClient, String code, String redirectUri) {
         try {
-            TokenResponse token = oauthClient.exchangeCodeForToken(code, properties.redirectUri());
+            TokenResponse token = oauthClient.exchangeCodeForToken(code, redirectUri);
             if (token == null || !StringUtils.hasText(token.getAccessToken())) {
                 log.warn("DataGSM 토큰 응답에 access 토큰이 없습니다.");
                 throw new BusinessException(ErrorCode.DATAGSM_ERROR);
@@ -112,14 +113,25 @@ public class DataGsmLoginClient {
         return new BusinessException(ErrorCode.DATAGSM_ERROR);
     }
 
+    /** 로그인 주소를 만들 때와 code를 바꿀 때 같은 주소를 써야 한다. */
+    private String redirectUri(LoginClient loginClient) {
+        boolean admin = loginClient == LoginClient.ADMIN;
+        String redirectUri = admin ? properties.adminRedirectUri() : properties.redirectUri();
+        if (!StringUtils.hasText(redirectUri)) {
+            log.error(
+                    "{} 값이 비어 있습니다.",
+                    admin ? "DATAGSM_ADMIN_REDIRECT_URI" : "DATAGSM_REDIRECT_URI");
+            throw new BusinessException(ErrorCode.DATAGSM_ERROR);
+        }
+        return redirectUri;
+    }
+
     /** 설정 값이 비어 있어도 서버는 켜지도록 처음 쓸 때 만든다. */
     private synchronized DataGsmOAuthClient client() {
         if (client == null) {
             if (!StringUtils.hasText(properties.clientId())
-                    || !StringUtils.hasText(properties.clientSecret())
-                    || !StringUtils.hasText(properties.redirectUri())) {
-                log.error(
-                        "DATAGSM_CLIENT_ID, DATAGSM_CLIENT_SECRET, DATAGSM_REDIRECT_URI 중 빈 값이 있습니다.");
+                    || !StringUtils.hasText(properties.clientSecret())) {
+                log.error("DATAGSM_CLIENT_ID, DATAGSM_CLIENT_SECRET 중 빈 값이 있습니다.");
                 throw new BusinessException(ErrorCode.DATAGSM_ERROR);
             }
             client = clientFactory.get();

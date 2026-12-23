@@ -147,6 +147,7 @@ Windows PowerShell에서는 `./gradlew` 대신 `.\gradlew`를 씁니다.
 | `DATAGSM_CLIENT_ID` | DataGSM OAuth 클라이언트 ID | `발급받은-클라이언트-ID` |
 | `DATAGSM_CLIENT_SECRET` | DataGSM OAuth 클라이언트 시크릿 | `발급받은-클라이언트-시크릿` |
 | `DATAGSM_REDIRECT_URI` | DataGSM 로그인 후 돌아올 주소 | `DataGSM에-등록한-주소` |
+| `DATAGSM_ADMIN_REDIRECT_URI` | 관리자 웹에서 DataGSM 로그인 후 돌아올 주소 (비워 두면 관리자 웹 로그인만 안 됨) | `DataGSM에-등록한-주소` |
 | `LLM_API_KEY` | LLM API 키 | `발급받은-API-키` |
 | `FRONTEND_URL` | CORS로 허용할 프론트 주소 (끝에 `/` 없이) | `http://localhost:3000` |
 
