@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -53,5 +54,16 @@ public class AdminQuestionController {
     public AdminQuestionResponse update(
             @PathVariable String questionId, @Valid @RequestBody UpdateQuestionRequest request) {
         return adminQuestionService.update(questionId, request);
+    }
+
+    @Operation(
+            summary = "문항 삭제",
+            description =
+                    "성향 문항은 삭제할 수 없다. 활성 세부 문항이 타입에 20개, 전공에 2개보다 적어지면 409를 준다."
+                            + " 이미 낸 검사와 결과는 그대로 둔다.")
+    @DeleteMapping("/{questionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable String questionId) {
+        adminQuestionService.delete(questionId);
     }
 }
