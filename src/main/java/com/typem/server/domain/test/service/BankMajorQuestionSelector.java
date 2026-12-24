@@ -21,8 +21,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class BankMajorQuestionSelector implements MajorQuestionSelector {
 
-    private static final int TOP_MAJORS = 3;
-
     private final QuestionRepository questionRepository;
     private final ScoreCalculator scoreCalculator;
 
@@ -70,7 +68,7 @@ public class BankMajorQuestionSelector implements MajorQuestionSelector {
 
     /** 상위 3개 전공. 모두 점수가 있고 1위와 비슷한 전공이 있으면 그 전공과 1위만 준다. */
     private List<MajorScore> focused(List<MajorScore> ranking) {
-        List<MajorScore> top = ranking.stream().limit(TOP_MAJORS).toList();
+        List<MajorScore> top = ranking.stream().limit(ScoreCalculator.TOP_MAJORS).toList();
         if (top.stream()
                 .anyMatch(score -> score.answered() < ScoreCalculator.MIN_ANSWERS_TO_SCORE)) {
             return top;

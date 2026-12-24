@@ -108,6 +108,25 @@ class ScoreCalculatorTest {
         assertThat(calculator.isFinished(answers)).isTrue();
     }
 
+    @Test
+    @DisplayName("상위 3개 전공 중 점수 차이가 20보다 작고 가장 비슷한 전공을 찾는다")
+    void findRival() {
+        List<MajorAnswer> answers =
+                join(
+                        answers("a", 1, 5, 5),
+                        answers("b", 2, 5, 4),
+                        answers("c", 3, 4, 4),
+                        answers("d", 4, 4, 4),
+                        answers("e", 5, 1, 1));
+
+        assertThat(calculator.findRival(answers, "a")).contains("b");
+        assertThat(calculator.findRival(answers, "b")).contains("a");
+        // d는 c와 점수가 같지만 상위 3개가 아니다.
+        assertThat(calculator.findRival(answers, "c")).contains("b");
+        assertThat(calculator.findRival(answers, "e")).isEmpty();
+        assertThat(calculator.findRival(answers, "없는 전공")).isEmpty();
+    }
+
     private static List<TypeAnswer> typeAnswers(int general, int skill) {
         List<TypeAnswer> answers = new ArrayList<>();
         for (int i = 0; i < 6; i++) {

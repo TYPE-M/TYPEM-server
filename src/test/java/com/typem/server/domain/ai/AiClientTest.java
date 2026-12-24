@@ -33,7 +33,7 @@ class AiClientTest {
     private static final List<AiAnswer> ANSWERS =
             List.of(new AiAnswer(null, "성향 문항", 4), new AiAnswer("백엔드", "전공 문항", 5));
     private static final AiQuestionRequest QUESTION =
-            new AiQuestionRequest(MAJOR, ANSWERS, List.of("전공 문항"));
+            new AiQuestionRequest(MAJOR, ANSWERS, List.of("전공 문항"), null);
     private static final AiReasonRequest REASON = new AiReasonRequest(MAJOR, ANSWERS);
 
     private final List<String> requests = new ArrayList<>();
@@ -87,6 +87,18 @@ class AiClientTest {
                         "/v1/questions my-key {%s,%s,\"askedTexts\":[\"전공 문항\"]}"
                                 .formatted(major, answers),
                         "/v1/reasons my-key {%s,%s}".formatted(major, answers));
+    }
+
+    @Test
+    @DisplayName("점수가 비슷한 전공이 있으면 rivalMajor로 보낸다")
+    void rivalMajor() {
+        AiMajor rival = new AiMajor("devops", "데브옵스", "자동화합니다.");
+        client().writeQuestion(new AiQuestionRequest(MAJOR, ANSWERS, List.of(), rival));
+
+        assertThat(requests.getFirst())
+                .endsWith(
+                        "\"askedTexts\":[],\"rivalMajor\":{\"id\":\"devops\",\"name\":\"데브옵스\","
+                                + "\"description\":\"자동화합니다.\"}}");
     }
 
     @ParameterizedTest
