@@ -79,8 +79,12 @@ public class ScoreCalculator {
             return false;
         }
         List<MajorScore> scores = rankScored(answers);
-        return scores.size() >= MIN_SCORED_MAJORS
-                && scores.get(0).fit() - scores.get(1).fit() >= DECISIVE_GAP;
+        return scores.size() >= MIN_SCORED_MAJORS && !isClose(scores.get(0), scores.get(1));
+    }
+
+    /** 두 전공의 점수가 비슷해 더 물어봐야 하는지 확인한다. */
+    public boolean isClose(MajorScore first, MajorScore second) {
+        return Math.abs(first.fit() - second.fit()) < DECISIVE_GAP;
     }
 
     private static int sum(List<TypeAnswer> answers, Track track) {
