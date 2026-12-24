@@ -47,13 +47,10 @@ public class AdminQuestionService {
         if (request.hasNoChange()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
-        Question question =
-                questionRepository
-                        .findByIdForUpdate(questionId)
-                        .orElseThrow(() -> new BusinessException(ErrorCode.QUESTION_NOT_FOUND));
+        Question question = findForUpdate(questionId);
         if (request.active() != null && request.active() != question.isActive()) {
             if (!request.active()) {
-                validateDeactivation(question);
+                validateRemovable(question);
             }
             question.changeActive(request.active());
         }
@@ -63,12 +60,31 @@ public class AdminQuestionService {
         return AdminQuestionResponse.from(question);
     }
 
-    /** 이 문항이 없어도 검사를 끝까지 할 수 있어야 한다. */
-    private void validateDeactivation(Question question) {
+    /** 새 검사와 관리자 조회에서 뺀다. 이미 낸 검사와 결과는 그대로 둔다. */
+    public void delete(String questionId) {
+        Question question = findForUpdate(questionId);
         if (question.isTypeQuestion()) {
             throw new BusinessException(ErrorCode.TYPE_QUESTION_LOCKED);
         }
-        // 다른 문항을 동시에 끄는 요청과 겹치지 않게 잠근 뒤에 센다.
+        // 꺼진 문항은 새 검사에 나오지 않아 지워도 개수가 줄지 않는다.
+        if (question.isActive()) {
+            validateRemovable(question);
+        }
+        question.delete();
+    }
+
+    private Question findForUpdate(String questionId) {
+        return questionRepository
+                .findByIdForUpdate(questionId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.QUESTION_NOT_FOUND));
+    }
+
+    /** 끄거나 지우려는 활성 문항이 없어도 검사를 끝까지 할 수 있어야 한다. */
+    private void validateRemovable(Question question) {
+        if (question.isTypeQuestion()) {
+            throw new BusinessException(ErrorCode.TYPE_QUESTION_LOCKED);
+        }
+        // 다른 문항을 동시에 끄거나 지우는 요청과 겹치지 않게 잠근 뒤에 센다.
         majorRepository.findAllByTrackForUpdate(question.getTrack());
         List<Question> remaining =
                 questionRepository.findMajorQuestions(question.getTrack()).stream()

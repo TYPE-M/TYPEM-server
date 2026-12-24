@@ -27,8 +27,8 @@ public enum ErrorCode {
     TYPE_CHOICE_NOT_ALLOWED(HttpStatus.CONFLICT, "성향 검사가 동점일 때만 타입을 고를 수 있습니다."),
     TEST_NOT_FINISHED(HttpStatus.CONFLICT, "아직 끝나지 않은 검사입니다."),
     TEST_ALREADY_COMPLETED(HttpStatus.CONFLICT, "결과가 나온 검사의 답은 바꿀 수 없습니다."),
-    TYPE_QUESTION_LOCKED(HttpStatus.CONFLICT, "성향 문항은 비활성화할 수 없습니다."),
-    NOT_ENOUGH_QUESTIONS(HttpStatus.CONFLICT, "활성 문항이 모자라 비활성화할 수 없습니다. 새 문항을 먼저 추가해 주세요."),
+    TYPE_QUESTION_LOCKED(HttpStatus.CONFLICT, "성향 문항은 비활성화하거나 삭제할 수 없습니다."),
+    NOT_ENOUGH_QUESTIONS(HttpStatus.CONFLICT, "활성 문항이 모자라 비활성화하거나 삭제할 수 없습니다. 새 문항을 먼저 추가해 주세요."),
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 요청 형식입니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버에 문제가 발생했습니다."),
     DATAGSM_ERROR(HttpStatus.BAD_GATEWAY, "DataGSM 서버와 통신하지 못했습니다.");
