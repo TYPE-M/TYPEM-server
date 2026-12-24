@@ -51,6 +51,11 @@ public class Question extends BaseEntity {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** 삭제한 문항. 이미 낸 검사가 참조하고 id를 다시 쓰지 않도록 행은 남긴다. */
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean deleted = false;
+
     private Question(String id, Major major, String text, int sortOrder) {
         this.id = id;
         this.track = major.getTrack();
@@ -74,5 +79,9 @@ public class Question extends BaseEntity {
 
     public void changeActive(boolean active) {
         this.active = active;
+    }
+
+    public void delete() {
+        this.deleted = true;
     }
 }
