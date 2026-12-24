@@ -37,6 +37,14 @@ public record TestQuestions(List<TestQuestion> all) {
                 .anyMatch(question -> question.getMajor().getId().equals(major.getId()));
     }
 
+    /** 답한 문항의 전공 중에서 찾는다. */
+    public Optional<Major> findMajor(String majorId) {
+        return answeredMajorQuestions().stream()
+                .map(TestQuestion::getMajor)
+                .filter(major -> major.getId().equals(majorId))
+                .findFirst();
+    }
+
     public int nextNumber() {
         return all.size() + 1;
     }

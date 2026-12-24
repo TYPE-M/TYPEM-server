@@ -17,6 +17,9 @@ public class ScoreCalculator {
     public static final int MAX_MAJOR_QUESTIONS = 20;
     public static final int MIN_ANSWERS_TO_SCORE = 2;
 
+    /** 더 물어볼 상위 전공 수. */
+    public static final int TOP_MAJORS = 3;
+
     private static final int NEUTRAL_ANSWER = 3;
     private static final int MAX_ANSWER = 5;
     private static final int MIN_SCORED_MAJORS = 3;
@@ -79,8 +82,29 @@ public class ScoreCalculator {
             return false;
         }
         List<MajorScore> scores = rankScored(answers);
-        return scores.size() >= MIN_SCORED_MAJORS
-                && scores.get(0).fit() - scores.get(1).fit() >= DECISIVE_GAP;
+        return scores.size() >= MIN_SCORED_MAJORS && !isClose(scores.get(0), scores.get(1));
+    }
+
+    /** 두 전공의 점수가 비슷해 더 물어봐야 하는지 확인한다. */
+    public boolean isClose(MajorScore first, MajorScore second) {
+        return Math.abs(first.fit() - second.fit()) < DECISIVE_GAP;
+    }
+
+    /** 상위 전공 중 이 전공과 점수가 가장 비슷한 전공을 준다. 비슷한 전공이 없으면 비어 있다. */
+    public Optional<String> findRival(List<MajorAnswer> answers, String majorId) {
+        List<MajorScore> ranking = rankAnswered(answers);
+        return ranking.stream()
+                .filter(score -> score.majorId().equals(majorId))
+                .findFirst()
+                .flatMap(target ->
+                        ranking.stream()
+                                .limit(TOP_MAJORS)
+                                .filter(score -> !score.majorId().equals(majorId))
+                                .filter(score -> isClose(target, score))
+                                .min(
+                                        Comparator.comparingInt(
+                                                score -> Math.abs(target.fit() - score.fit()))))
+                .map(MajorScore::majorId);
     }
 
     private static int sum(List<TypeAnswer> answers, Track track) {

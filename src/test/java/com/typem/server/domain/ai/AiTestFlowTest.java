@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,7 @@ class AiTestFlowTest {
     private final List<AiQuestionRequest> questionRequests = new ArrayList<>();
     private final List<AiReasonRequest> reasonRequests = new ArrayList<>();
     private boolean calledInTransaction;
+    private Set<String> likedMajors = Set.of("backend");
 
     @BeforeEach
     void setUp() {
@@ -83,6 +85,7 @@ class AiTestFlowTest {
 
         AiQuestionRequest first = questionRequests.getFirst();
         assertThat(first.major().id()).isEqualTo("backend");
+        assertThat(first.rivalMajor()).isNull();
         assertThat(first.answers()).hasSize(12 + GENERAL_MAJORS);
         assertThat(first.answers().getFirst().majorName()).isNull();
         assertThat(first.askedTexts()).hasSize(12 + GENERAL_MAJORS);
@@ -95,6 +98,26 @@ class AiTestFlowTest {
         // 이미 결과가 있으면 AI를 다시 부르지 않는다.
         assertThat(progressService.complete(testId, null).reason()).isEqualTo("AI 추천 이유예요.");
         assertThat(reasonRequests).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("프론트엔드와 UI/UX 점수가 비슷하면 서로를 비교할 전공으로 보내고 두 전공에 집중한다")
+    void rivalMajor() {
+        likedMajors = Set.of("frontend", "uiux");
+
+        finishTest();
+
+        // 세 번째 전공의 점수를 만드는 문항을 빼면 모두 두 전공을 구분하는 문항이다.
+        List<AiQuestionRequest> compared =
+                questionRequests.stream().filter(ai -> ai.rivalMajor() != null).toList();
+        assertThat(questionRequests).hasSize(20 - GENERAL_MAJORS);
+        assertThat(compared)
+                .hasSizeGreaterThanOrEqualTo(questionRequests.size() - 1)
+                .filteredOn(ai -> likedMajors.contains(ai.major().id()))
+                .hasSize(questionRequests.size() - 1)
+                .allMatch(ai ->
+                        likedMajors.contains(ai.rivalMajor().id())
+                                && !ai.rivalMajor().id().equals(ai.major().id()));
     }
 
     @Test
@@ -182,7 +205,7 @@ class AiTestFlowTest {
         return testId;
     }
 
-    /** 일반 성향 문항과 백엔드 문항에만 5점을 준다. */
+    /** 일반 성향 문항과 좋아하는 전공(기본은 백엔드) 문항에만 5점을 준다. */
     private void answerPending(String testId) {
         TestState state = testService.getTest(testId);
         Long id = state.question().id();
@@ -192,7 +215,7 @@ class AiTestFlowTest {
         boolean like =
                 row.get("major_id") == null
                         ? row.get("track").equals("GENERAL")
-                        : row.get("major_id").equals("backend");
+                        : likedMajors.contains((String) row.get("major_id"));
         progressService.answer(testId, new AnswerRequest(id, like ? 5 : 1, null));
     }
 

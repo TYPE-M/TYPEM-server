@@ -190,11 +190,18 @@ public class TestService {
     }
 
     /** 전공마다 첫 문항은 기본 문항으로 내고, 그 답을 바탕으로 두 번째부터 AI 문항을 낸다. */
-    private static Optional<AiQuestionRequest> aiRequest(Major major, TestQuestions asked) {
+    private Optional<AiQuestionRequest> aiRequest(Major major, TestQuestions asked) {
         if (major.getDescription() == null || !asked.hasAnswered(major)) {
             return Optional.empty();
         }
-        return Optional.of(AiQuestionRequest.of(major, asked));
+        // 설명이 없는 전공은 AI 서버가 받지 않으므로 비교하지 않는다.
+        Major rival =
+                scoreCalculator
+                        .findRival(asked.majorAnswers(), major.getId())
+                        .flatMap(asked::findMajor)
+                        .filter(found -> found.getDescription() != null)
+                        .orElse(null);
+        return Optional.of(AiQuestionRequest.of(major, asked, rival));
     }
 
     private TestState currentState(AptitudeTest test) {
