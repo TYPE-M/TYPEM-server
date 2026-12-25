@@ -87,12 +87,20 @@ public class ResultService {
         return ResultResponse.from(result);
     }
 
+    /**
+     * 결과를 준다. 추천 이유에는 고른 답이 드러나므로 주인에게만 준다.
+     *
+     * @param userId 로그인하지 않았으면 null
+     */
     @Transactional(readOnly = true)
-    public ResultResponse getResult(String resultId) {
-        return resultRepository
-                .findWithScoresById(resultId)
-                .map(ResultResponse::from)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESULT_NOT_FOUND));
+    public ResultResponse getResult(String resultId, Long userId) {
+        Result result =
+                resultRepository
+                        .findWithScoresById(resultId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.RESULT_NOT_FOUND));
+        return result.isOwnedBy(userId)
+                ? ResultResponse.from(result)
+                : ResultResponse.withoutReason(result);
     }
 
     @Transactional(readOnly = true)
