@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,6 +24,11 @@ public interface MajorRepository extends JpaRepository<Major, String> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Major m WHERE m.id = :id")
     Optional<Major> findByIdForUpdate(@Param("id") String id);
+
+    /** 로드맵 버전을 1 올린다. 전공 글의 수정일이 바뀌지 않도록 엔티티를 거치지 않는다. */
+    @Modifying
+    @Query("UPDATE Major m SET m.roadmapVersion = m.roadmapVersion + 1 WHERE m.id = :id")
+    void increaseRoadmapVersion(@Param("id") String id);
 
     /** 타입의 전공을 모두 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

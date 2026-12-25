@@ -6,8 +6,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 import com.typem.server.domain.admin.dto.CreateQuestionRequest;
+import com.typem.server.domain.admin.dto.UpdateMajorRequest;
 import com.typem.server.domain.admin.dto.UpdateQuestionRequest;
 import com.typem.server.domain.admin.dto.UpdateRoadmapRequest;
+import com.typem.server.domain.admin.service.AdminMajorService;
 import com.typem.server.domain.admin.service.AdminQuestionService;
 import com.typem.server.domain.admin.service.AdminRoadmapService;
 import com.typem.server.domain.roadmap.dto.RoadmapResponse;
@@ -46,6 +48,7 @@ import org.springframework.test.context.jdbc.Sql;
 class AdminTransactionTest {
 
     @Autowired private AdminQuestionService adminQuestionService;
+    @Autowired private AdminMajorService adminMajorService;
     @Autowired private AdminRoadmapService adminRoadmapService;
     @Autowired private RoadmapService roadmapService;
     @Autowired private RoadmapCheckService roadmapCheckService;
@@ -102,7 +105,8 @@ class AdminTransactionTest {
         }
 
         assertThatThrownBy(() ->
-                        adminRoadmapService.update("backend", new UpdateRoadmapRequest(stages)))
+                        adminRoadmapService.update(
+                                "backend", new UpdateRoadmapRequest(stages, null)))
                 .isInstanceOf(QueryTimeoutException.class);
 
         assertThat(roadmapService.getRoadmap("backend")).isEqualTo(before);
@@ -110,9 +114,40 @@ class AdminTransactionTest {
                 .containsExactly("be-1-2");
     }
 
+    @Test
+    @DisplayName("같은 버전으로 동시에 저장하면 전공 글과 로드맵 모두 하나만 저장된다")
+    void saveTogether() throws Exception {
+        Callable<String> saveMajor =
+                () ->
+                        codeOf(() ->
+                                adminMajorService.update(
+                                        "backend",
+                                        new UpdateMajorRequest("설명", "상세", List.of(), null, 1L)));
+        UpdateRoadmapRequest roadmap =
+                new UpdateRoadmapRequest(
+                        List.of(
+                                new UpdateRoadmapRequest.Stage(
+                                        "단계",
+                                        List.of(new UpdateRoadmapRequest.Item(null, "항목", null)))),
+                        1L);
+        Callable<String> saveRoadmap =
+                () -> codeOf(() -> adminRoadmapService.update("backend", roadmap));
+
+        assertThat(runTogether(List.of(saveMajor, saveMajor, saveMajor)))
+                .containsExactlyInAnyOrder("OK", "EDIT_CONFLICT", "EDIT_CONFLICT");
+        assertThat(runTogether(List.of(saveRoadmap, saveRoadmap, saveRoadmap)))
+                .containsExactlyInAnyOrder("OK", "EDIT_CONFLICT", "EDIT_CONFLICT");
+        assertThat(roadmapService.getRoadmap("backend").version()).isEqualTo(2);
+    }
+
     private String deactivate(String questionId) {
+        return codeOf(() ->
+                adminQuestionService.update(questionId, new UpdateQuestionRequest(null, false)));
+    }
+
+    private static String codeOf(Runnable action) {
         try {
-            adminQuestionService.update(questionId, new UpdateQuestionRequest(null, false));
+            action.run();
             return "OK";
         } catch (BusinessException e) {
             return e.getErrorCode().name();

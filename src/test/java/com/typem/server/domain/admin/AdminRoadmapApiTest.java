@@ -2,6 +2,7 @@ package com.typem.server.domain.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.http.HttpMethod.GET;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.typem.server.domain.major.repository.MajorRepository;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,7 +35,7 @@ class AdminRoadmapApiTest extends AdminApiTestSupport {
     }
 
     @Test
-    @DisplayName("조회한 로드맵을 그대로 보내면 아무것도 바뀌지 않는다")
+    @DisplayName("조회한 로드맵을 그대로 보내면 버전만 오른다")
     void sameContent() throws Exception {
         for (String majorId :
                 majorRepository.findAll().stream().map(major -> major.getId()).toList()) {
@@ -42,7 +44,8 @@ class AdminRoadmapApiTest extends AdminApiTestSupport {
             asAdmin(PUT, "/admin/majors/" + majorId + "/roadmap", before)
                     .andExpect(status().isOk());
 
-            assertThat(roadmap(majorId)).isEqualTo(before);
+            assertThat(roadmap(majorId))
+                    .isEqualTo(before.replace("\"version\":1,", "\"version\":2,"));
         }
     }
 
@@ -139,6 +142,44 @@ class AdminRoadmapApiTest extends AdminApiTestSupport {
     }
 
     @Test
+    @DisplayName("고치기 시작한 뒤 다른 곳에서 먼저 저장했으면 아무것도 바꾸지 않고 409를 준다")
+    void editConflict() throws Exception {
+        LocalDateTime majorUpdatedAt = majorUpdatedAt();
+        // 먼저 저장한 사람이 be-1-2를 지우고 새 항목을 추가한다.
+        asAdmin(PUT, BACKEND, versioned(1, item("be-1-1", "항목"), item(null, "새 항목")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2));
+        String saved = roadmap("backend");
+        check("backend", JsonPath.read(saved, "$.stages[0].items[1].itemId"));
+
+        asAdmin(PUT, BACKEND, versioned(1, item("be-1-1", "항목"), item("be-1-2", "항목")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EDIT_CONFLICT"));
+
+        assertThat(roadmap("backend")).isEqualTo(saved);
+        asStudent(GET, "/users/me/roadmaps/backend/progress", null)
+                .andExpect(jsonPath("$.checkedItemIds", hasSize(1)));
+        asAdmin(PUT, BACKEND, versioned(2, item("be-1-1", "항목")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(3));
+        // 전공 글의 버전과 수정일은 그대로다.
+        asAdmin(GET, "/admin/majors", null)
+                .andExpect(jsonPath("$.majors[1].majorId").value("backend"))
+                .andExpect(jsonPath("$.majors[1].version").value(1));
+        assertThat(majorUpdatedAt()).isEqualTo(majorUpdatedAt);
+    }
+
+    @Test
+    @DisplayName("버전을 보내지 않으면 비교하지 않고 저장하고 버전을 올린다")
+    void updateWithoutVersion() throws Exception {
+        for (int version = 2; version <= 3; version++) {
+            asAdmin(PUT, BACKEND, stages(stage("단계", item("be-1-1", "항목"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.version").value(version));
+        }
+    }
+
+    @Test
     @DisplayName("없는 전공이면 404를 준다")
     void majorNotFound() throws Exception {
         asAdmin(PUT, "/admin/majors/unknown/roadmap", stages(stage("단계", item(null, "항목"))))
@@ -215,6 +256,15 @@ class AdminRoadmapApiTest extends AdminApiTestSupport {
 
     private static String body(ResultActions actions) throws Exception {
         return actions.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private LocalDateTime majorUpdatedAt() {
+        return jdbcTemplate.queryForObject(
+                "SELECT updated_at FROM majors WHERE id = 'backend'", LocalDateTime.class);
+    }
+
+    private static String versioned(long version, String... items) {
+        return "{\"version\":%d,\"stages\":[%s]}".formatted(version, stage("단계", items));
     }
 
     private static String stages(String... stages) {

@@ -33,7 +33,11 @@ public class AdminMajorController {
         return adminMajorService.getMajors();
     }
 
-    @Operation(summary = "전공 글 수정", description = "글 전체를 바꾼다. seniorAdvice를 빼면 선배 조언을 비운다.")
+    @Operation(
+            summary = "전공 글 수정",
+            description =
+                    "글 전체를 바꾼다. seniorAdvice를 빼면 선배 조언을 비운다."
+                            + " version이 지금 버전과 다르면 409를 주고, 빼면 비교하지 않는다.")
     @PutMapping("/{majorId}")
     public AdminMajorResponse update(
             @PathVariable String majorId, @Valid @RequestBody UpdateMajorRequest request) {
@@ -44,7 +48,8 @@ public class AdminMajorController {
             summary = "로드맵 수정",
             description =
                     "단계와 항목 전체를 보낸 순서대로 바꾼다. 기존 항목은 itemId를 보내야 체크 기록이 남고,"
-                            + " 새 항목은 itemId 없이 보낸다. 빠진 항목은 체크 기록과 함께 지운다.")
+                            + " 새 항목은 itemId 없이 보낸다. 빠진 항목은 체크 기록과 함께 지운다."
+                            + " version이 지금 버전과 다르면 409를 주고, 빼면 비교하지 않는다.")
     @PutMapping("/{majorId}/roadmap")
     public RoadmapResponse updateRoadmap(
             @PathVariable String majorId, @Valid @RequestBody UpdateRoadmapRequest request) {
