@@ -17,6 +17,7 @@ import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -54,6 +55,16 @@ public class Major extends BaseEntity {
     @Column(nullable = false)
     private int sortOrder;
 
+    /** 전공 글의 버전. 관리자가 저장할 때마다 1씩 는다. */
+    @ColumnDefault("1")
+    @Column(nullable = false)
+    private long contentVersion = 1;
+
+    /** 로드맵의 버전. MajorRepository.increaseRoadmapVersion으로만 바꾼다. */
+    @ColumnDefault("1")
+    @Column(nullable = false, updatable = false)
+    private long roadmapVersion = 1;
+
     @ElementCollection
     @CollectionTable(name = "major_core_skills", joinColumns = @JoinColumn(name = "major_id"))
     @OrderColumn(name = "sort_order")
@@ -71,6 +82,7 @@ public class Major extends BaseEntity {
         this.coreSkills.clear();
         this.coreSkills.addAll(coreSkills);
         this.seniorAdvice = seniorAdvice;
+        this.contentVersion++;
         touch(now);
     }
 }
