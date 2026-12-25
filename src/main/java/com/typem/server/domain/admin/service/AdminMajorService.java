@@ -32,6 +32,9 @@ public class AdminMajorService {
                 majorRepository
                         .findByIdForUpdate(majorId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.MAJOR_NOT_FOUND));
+        if (request.version() != null && request.version() != major.getContentVersion()) {
+            throw new BusinessException(ErrorCode.EDIT_CONFLICT);
+        }
         major.updateContent(
                 request.description(),
                 request.detail(),

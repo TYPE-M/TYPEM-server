@@ -25,6 +25,8 @@ public class RoadmapService {
                         .findById(majorId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.MAJOR_NOT_FOUND));
         return RoadmapResponse.of(
-                major.getId(), roadmapStageRepository.findAllWithItemsByMajorId(major.getId()));
+                major.getId(),
+                major.getRoadmapVersion(),
+                roadmapStageRepository.findAllWithItemsByMajorId(major.getId()));
     }
 }

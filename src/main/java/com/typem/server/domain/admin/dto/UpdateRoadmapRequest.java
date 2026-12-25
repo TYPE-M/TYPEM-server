@@ -8,8 +8,12 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
-/** 로드맵 전체. 배열 순서가 단계와 항목의 순서다. */
-public record UpdateRoadmapRequest(@NotEmpty List<@NotNull @Valid Stage> stages) {
+/**
+ * 로드맵 전체. 배열 순서가 단계와 항목의 순서다.
+ *
+ * @param version 고치기 시작할 때 받은 버전. null이면 비교하지 않고 저장한다
+ */
+public record UpdateRoadmapRequest(@NotEmpty List<@NotNull @Valid Stage> stages, Long version) {
 
     public record Stage(
             @NotBlank @Size(max = 100) String title, @NotEmpty List<@NotNull @Valid Item> items) {}

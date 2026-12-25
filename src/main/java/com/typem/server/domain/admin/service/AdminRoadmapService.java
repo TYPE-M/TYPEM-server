@@ -45,6 +45,10 @@ public class AdminRoadmapService {
                 majorRepository
                         .findByIdForUpdate(majorId)
                         .orElseThrow(() -> new BusinessException(ErrorCode.MAJOR_NOT_FOUND));
+        // 먼저 저장한 사람이 지운 항목이 있어도 404가 아니라 충돌로 알리도록 항목보다 먼저 확인한다.
+        if (request.version() != null && request.version() != major.getRoadmapVersion()) {
+            throw new BusinessException(ErrorCode.EDIT_CONFLICT);
+        }
         Map<String, RoadmapItem> items =
                 roadmapItemRepository.findAllByMajorIdForUpdate(major.getId()).stream()
                         .collect(Collectors.toMap(RoadmapItem::getId, Function.identity()));
@@ -77,9 +81,12 @@ public class AdminRoadmapService {
 
         // 단계에 담긴 항목을 DB에서 새로 읽어 응답을 만든다.
         entityManager.flush();
+        majorRepository.increaseRoadmapVersion(majorId);
         entityManager.clear();
         return RoadmapResponse.of(
-                majorId, roadmapStageRepository.findAllWithItemsByMajorId(majorId));
+                majorId,
+                major.getRoadmapVersion() + 1,
+                roadmapStageRepository.findAllWithItemsByMajorId(majorId));
     }
 
     /** 요청에 있는 기존 항목의 id를 준다. 중복되거나 이 전공의 항목이 아니면 에러다. */

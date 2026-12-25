@@ -37,7 +37,7 @@ class AdminMajorApiTest extends AdminApiTestSupport {
         asAdmin(GET, "/admin/majors", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.majors", hasSize(14)))
-                .andExpect(jsonPath("$.majors[1].length()").value(8))
+                .andExpect(jsonPath("$.majors[1].length()").value(9))
                 .andExpect(jsonPath("$.majors[1].majorId").value("backend"))
                 .andExpect(jsonPath("$.majors[1].name").value("백엔드"))
                 .andExpect(jsonPath("$.majors[1].track").value("GENERAL"))
@@ -47,7 +47,8 @@ class AdminMajorApiTest extends AdminApiTestSupport {
                         jsonPath(
                                 "$.majors[1].coreSkills", contains("Java", "Spring Boot", "MySQL")))
                 .andExpect(jsonPath("$.majors[1].seniorAdvice").isString())
-                .andExpect(jsonPath("$.majors[1].updatedAt").isString());
+                .andExpect(jsonPath("$.majors[1].updatedAt").isString())
+                .andExpect(jsonPath("$.majors[1].version").value(1));
     }
 
     @Test
@@ -133,6 +134,38 @@ class AdminMajorApiTest extends AdminApiTestSupport {
     }
 
     @Test
+    @DisplayName("고치기 시작한 뒤 다른 곳에서 먼저 저장했으면 덮어쓰지 않고 409를 준다")
+    void editConflict() throws Exception {
+        update("backend", versionedBody("먼저 저장", 1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2));
+
+        update("backend", versionedBody("늦게 저장", 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EDIT_CONFLICT"));
+        asAdmin(GET, "/admin/majors", null)
+                .andExpect(jsonPath("$.majors[1].description").value("먼저 저장"))
+                .andExpect(jsonPath("$.majors[1].version").value(2))
+                .andExpect(jsonPath("$.majors[0].version").value(1));
+
+        update("backend", versionedBody("다시 저장", 2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(3));
+    }
+
+    @Test
+    @DisplayName("버전을 보내지 않으면 비교하지 않고 저장하고 버전을 올린다")
+    void updateWithoutVersion() throws Exception {
+        String body = body("설명", "상세", List.of("Java"), null);
+
+        update("backend", body).andExpect(jsonPath("$.version").value(2));
+        // 내용이 같아도 저장할 때마다 올린다.
+        update("backend", body).andExpect(jsonPath("$.version").value(3));
+        // 로드맵 버전은 따로 관리한다.
+        asStudent(GET, "/majors/backend/roadmap", null).andExpect(jsonPath("$.version").value(1));
+    }
+
+    @Test
     @DisplayName("없는 전공이면 404를 준다")
     void notFound() throws Exception {
         update("unknown", body("설명", "상세", List.of(), null))
@@ -142,6 +175,19 @@ class AdminMajorApiTest extends AdminApiTestSupport {
 
     private ResultActions update(String majorId, String body) throws Exception {
         return asAdmin(PUT, "/admin/majors/" + majorId, body);
+    }
+
+    private String versionedBody(String description, long version) {
+        return objectMapper.writeValueAsString(
+                Map.of(
+                        "description",
+                        description,
+                        "detail",
+                        "상세",
+                        "coreSkills",
+                        List.of("Java"),
+                        "version",
+                        version));
     }
 
     private String body(

@@ -4,8 +4,13 @@ import com.typem.server.domain.roadmap.entity.RoadmapItem;
 import com.typem.server.domain.roadmap.entity.RoadmapStage;
 import java.util.List;
 
-/** 전공 로드맵. totalCount는 모든 단계의 항목 수를 더한 값이다. */
-public record RoadmapResponse(String majorId, int totalCount, List<Stage> stages) {
+/**
+ * 전공 로드맵.
+ *
+ * @param version 로드맵의 버전. 관리자가 수정할 때 그대로 보낸다
+ * @param totalCount 모든 단계의 항목 수를 더한 값
+ */
+public record RoadmapResponse(String majorId, long version, int totalCount, List<Stage> stages) {
 
     public record Stage(int stage, String title, List<Item> items) {
 
@@ -31,9 +36,10 @@ public record RoadmapResponse(String majorId, int totalCount, List<Stage> stages
 
     public record Resource(String title, String url) {}
 
-    public static RoadmapResponse of(String majorId, List<RoadmapStage> roadmapStages) {
+    public static RoadmapResponse of(
+            String majorId, long version, List<RoadmapStage> roadmapStages) {
         List<Stage> stages = roadmapStages.stream().map(Stage::from).toList();
         int totalCount = stages.stream().mapToInt(stage -> stage.items().size()).sum();
-        return new RoadmapResponse(majorId, totalCount, stages);
+        return new RoadmapResponse(majorId, version, totalCount, stages);
     }
 }
