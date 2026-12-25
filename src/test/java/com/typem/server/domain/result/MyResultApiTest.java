@@ -3,6 +3,9 @@ package com.typem.server.domain.result;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -147,6 +150,24 @@ class MyResultApiTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         remove(null, mine.resultId()).andExpect(status().isUnauthorized());
         assertThat(count("results", "id", mine.resultId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("추천 이유는 결과의 주인에게만 주고, 나머지 값은 누구에게나 준다")
+    void reasonOnlyForOwner() throws Exception {
+        Saved mine = saveResult(me, 1);
+        Saved ownerless = saveResult(null, 2);
+
+        getResult(me, mine).andExpect(jsonPath("$.reason").value("추천 이유"));
+
+        assertWithoutReason(getResult(other, mine));
+        assertWithoutReason(getResult(null, mine));
+        assertWithoutReason(
+                mockMvc.perform(
+                        get("/api/v1/results/" + mine.resultId())
+                                .header("Authorization", "Bearer wrong")));
+        assertWithoutReason(getResult(me, ownerless));
+        assertWithoutReason(getResult(null, ownerless));
     }
 
     @Test
@@ -297,6 +318,19 @@ class MyResultApiTest {
 
     private ResultActions list(User user) throws Exception {
         return perform(get("/api/v1/users/me/results"), user);
+    }
+
+    private ResultActions getResult(User user, Saved saved) throws Exception {
+        return perform(get("/api/v1/results/" + saved.resultId()), user).andExpect(status().isOk());
+    }
+
+    private static void assertWithoutReason(ResultActions actions) throws Exception {
+        actions.andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasKey("reason")))
+                .andExpect(jsonPath("$.reason").value(nullValue()))
+                .andExpect(jsonPath("$.type").value("GENERAL"))
+                .andExpect(jsonPath("$.top", hasSize(3)))
+                .andExpect(jsonPath("$.scores", hasSize(4)));
     }
 
     private ResultActions remove(User user, String resultId) throws Exception {
