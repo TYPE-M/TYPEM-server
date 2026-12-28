@@ -69,4 +69,9 @@ public class Result extends BaseEntity {
     public static Result create(AptitudeTest test, List<ResultScore> scores, String reason) {
         return new Result(test, scores, reason);
     }
+
+    /** 주인이 없는 결과이거나 userId가 null이면 false다. */
+    public boolean isOwnedBy(Long userId) {
+        return user != null && user.getId().equals(userId);
+    }
 }

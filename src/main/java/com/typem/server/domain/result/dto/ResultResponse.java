@@ -7,7 +7,11 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 
-/** 공유 링크로 누구나 보므로 사용자 정보와 testId는 넣지 않는다. */
+/**
+ * 공유 링크로 누구나 보므로 사용자 정보와 testId는 넣지 않는다.
+ *
+ * @param reason 추천 이유. 검사한 사람인지 알 수 없으면 null이다
+ */
 public record ResultResponse(
         String resultId,
         Track type,
@@ -23,6 +27,14 @@ public record ResultResponse(
     public record Score(String majorId, int fit) {}
 
     public static ResultResponse from(Result result) {
+        return of(result, result.getReason());
+    }
+
+    public static ResultResponse withoutReason(Result result) {
+        return of(result, null);
+    }
+
+    private static ResultResponse of(Result result, String reason) {
         List<ResultScore> ranked =
                 result.getScores().stream()
                         .sorted(Comparator.comparingInt(ResultScore::getRankNumber))
@@ -41,7 +53,7 @@ public record ResultResponse(
                 ranked.stream()
                         .map(score -> new Score(score.getMajor().getId(), score.getFit()))
                         .toList(),
-                result.getReason(),
+                reason,
                 result.getCreatedAt());
     }
 }

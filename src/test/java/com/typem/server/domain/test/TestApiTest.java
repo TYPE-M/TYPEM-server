@@ -335,9 +335,12 @@ class TestApiTest {
         assertThat(body(complete(testId, null))).isEqualTo(first);
         String resultId = JsonPath.read(first, "$.resultId");
         assertThat(ownerOf(resultId)).isNull();
-        // 공유 링크로도 같은 내용을 준다. testId와 사용자 정보는 없다.
+        // 공유 링크로는 추천 이유만 빼고 같은 내용을 준다. testId와 사용자 정보는 없다.
         String shared = body(mockMvc.perform(get("/api/v1/results/" + resultId)));
-        assertThat(shared).isEqualTo(first).doesNotContain(testId);
+        String reason = JsonPath.read(first, "$.reason");
+        assertThat(shared)
+                .isEqualTo(first.replace("\"" + reason + "\"", "null"))
+                .doesNotContain(testId);
     }
 
     @Test
