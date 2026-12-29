@@ -121,6 +121,19 @@ class AiTestFlowTest {
     }
 
     @Test
+    @DisplayName("직접 고른 전공이 있으면 그 전공의 추천 이유를 AI에 맡긴다")
+    void reasonOfChosenMajor() {
+        likedMajors = Set.of("frontend", "uiux");
+        String testId = finishTest();
+        String second = testService.getTest(testId).majorChoice().candidates().getLast().majorId();
+
+        progressService.answer(testId, new AnswerRequest(null, null, null, second));
+
+        assertThat(progressService.complete(testId, null).reason()).isEqualTo("AI 추천 이유예요.");
+        assertThat(reasonRequests.getFirst().major().id()).isEqualTo(second);
+    }
+
+    @Test
     @DisplayName("AI가 실패하면 기본 문항과 기본 문구로 끝까지 진행한다")
     void fallback() {
         given(aiClient.writeQuestion(any())).willReturn(Optional.empty());
@@ -158,7 +171,7 @@ class AiTestFlowTest {
                         testId);
         given(aiClient.writeQuestion(any()))
                 .willAnswer(call -> {
-                    testService.answer(testId, new AnswerRequest(changed, 2, null));
+                    testService.answer(testId, new AnswerRequest(changed, 2, null, null));
                     return Optional.of("나는 늦게 도착한 문항이 좋다.");
                 });
 
@@ -183,8 +196,8 @@ class AiTestFlowTest {
                         Long.class,
                         testId);
 
-        progressService.answer(testId, new AnswerRequest(first, 1, null));
-        progressService.answer(testId, new AnswerRequest(first, 2, null));
+        progressService.answer(testId, new AnswerRequest(first, 1, null, null));
+        progressService.answer(testId, new AnswerRequest(first, 2, null, null));
 
         assertThat(questionRequests).hasSize(1);
     }
@@ -216,7 +229,7 @@ class AiTestFlowTest {
                 row.get("major_id") == null
                         ? row.get("track").equals("GENERAL")
                         : likedMajors.contains((String) row.get("major_id"));
-        progressService.answer(testId, new AnswerRequest(id, like ? 5 : 1, null));
+        progressService.answer(testId, new AnswerRequest(id, like ? 5 : 1, null, null));
     }
 
     private List<Map<String, Object>> majorQuestions(String testId) {

@@ -9,6 +9,8 @@ import com.typem.server.domain.test.dto.AnswerRequest;
 import com.typem.server.domain.test.dto.AnswerResponse;
 import com.typem.server.domain.test.dto.StartTestResponse;
 import com.typem.server.domain.test.dto.TestState;
+import com.typem.server.domain.test.dto.TestState.MajorChoice;
+import com.typem.server.domain.test.dto.TestState.MajorChoice.Candidate;
 import com.typem.server.domain.test.dto.TestState.Progress;
 import com.typem.server.domain.test.dto.TestState.QuestionItem;
 import com.typem.server.domain.test.dto.TestState.TypeResult;
@@ -98,6 +100,8 @@ public class TestService {
             answerQuestion(test, request.questionId(), request.answer(), draft);
         } else if (isTypeChoice(request)) {
             chooseType(test, request.chosenType());
+        } else if (isMajorChoice(request)) {
+            chooseMajor(test, request.chosenMajor());
         } else {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
@@ -107,13 +111,22 @@ public class TestService {
     private static boolean isAnswer(AnswerRequest request) {
         return request.questionId() != null
                 && request.answer() != null
-                && request.chosenType() == null;
+                && request.chosenType() == null
+                && request.chosenMajor() == null;
     }
 
     private static boolean isTypeChoice(AnswerRequest request) {
         return request.questionId() == null
                 && request.answer() == null
-                && request.chosenType() != null;
+                && request.chosenType() != null
+                && request.chosenMajor() == null;
+    }
+
+    private static boolean isMajorChoice(AnswerRequest request) {
+        return request.questionId() == null
+                && request.answer() == null
+                && request.chosenType() == null
+                && request.chosenMajor() != null;
     }
 
     private void answerQuestion(
@@ -134,6 +147,7 @@ public class TestService {
             throw new BusinessException(ErrorCode.TEST_ALREADY_COMPLETED);
         }
         question.answer(answer);
+        test.clearChosenMajor();
         askNext(test, questions, draft);
     }
 
@@ -148,6 +162,23 @@ public class TestService {
         }
         test.chooseTrack(chosenType);
         askMajorQuestion(test, questions, null);
+    }
+
+    private void chooseMajor(AptitudeTest test, String majorId) {
+        if (majorId.equals(test.getChosenMajorId())) {
+            // 같은 선택을 다시 보낸 요청이다.
+            return;
+        }
+        if (resultRepository.existsByTestId(test.getId())) {
+            throw new BusinessException(ErrorCode.TEST_ALREADY_COMPLETED);
+        }
+        boolean candidate =
+                scoreCalculator.findChoices(findQuestions(test).majorAnswers()).stream()
+                        .anyMatch(score -> score.majorId().equals(majorId));
+        if (!candidate) {
+            throw new BusinessException(ErrorCode.MAJOR_CHOICE_NOT_ALLOWED);
+        }
+        test.chooseMajor(majorId);
     }
 
     /** 답하지 않은 문항이 없으면 다음 문항을 낸다. 동점이거나 검사가 끝났으면 내지 않는다. */
@@ -215,7 +246,21 @@ public class TestService {
                 progress(test, questions),
                 question,
                 typeResult(test, questions),
-                finished);
+                finished,
+                majorChoice(test, questions));
+    }
+
+    private MajorChoice majorChoice(AptitudeTest test, TestQuestions questions) {
+        List<Candidate> candidates =
+                scoreCalculator.findChoices(questions.majorAnswers()).stream()
+                        .flatMap(score -> questions.findMajor(score.majorId()).stream())
+                        .map(Candidate::from)
+                        .toList();
+        // 결과가 나온 뒤에는 고를 수 없으므로 후보를 주지 않는다.
+        if (candidates.isEmpty() || resultRepository.existsByTestId(test.getId())) {
+            return null;
+        }
+        return new MajorChoice(candidates, test.getChosenMajorId());
     }
 
     private static Progress progress(AptitudeTest test, TestQuestions questions) {

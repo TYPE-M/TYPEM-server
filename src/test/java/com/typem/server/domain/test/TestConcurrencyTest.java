@@ -71,7 +71,7 @@ class TestConcurrencyTest {
                                                     questionId))
                             ? 5
                             : 1;
-            AnswerRequest request = new AnswerRequest(questionId, answer, null);
+            AnswerRequest request = new AnswerRequest(questionId, answer, null, null);
             runTogether(() -> testService.answer(testId, request));
             state = testService.getTest(testId);
             asked++;

@@ -164,6 +164,75 @@ class TestApiTest {
     }
 
     @Test
+    @DisplayName("상위 전공 점수가 비슷하면 후보를 주고, 고른 전공을 1위로 올려 차이를 벌린다")
+    void chooseMajor() throws Exception {
+        String testId = closeTest();
+        state(testId)
+                .andExpect(jsonPath("$.finished").value(true))
+                .andExpect(
+                        jsonPath(
+                                "$.majorChoice.candidates[*].majorId",
+                                contains("security", "mobile-app", "robotics")))
+                .andExpect(jsonPath("$.majorChoice.candidates[0].name").isString())
+                .andExpect(jsonPath("$.majorChoice.chosen").value(nullValue()));
+
+        chooseMajor(testId, "network")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("MAJOR_CHOICE_NOT_ALLOWED"));
+        // 결과가 나오기 전에는 다시 고를 수 있다.
+        for (String majorId : List.of("mobile-app", "robotics", "robotics")) {
+            chooseMajor(testId, majorId)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.finished").value(true))
+                    .andExpect(jsonPath("$.majorChoice.chosen").value(majorId));
+        }
+
+        complete(testId, null)
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath(
+                                "$.top[*].majorId", contains("robotics", "security", "mobile-app")))
+                .andExpect(jsonPath("$.scores[*].fit", contains(60, 40, 40, 40, 40)))
+                .andExpect(jsonPath("$.reason", containsString("직접 고른 전공은")));
+
+        state(testId).andExpect(jsonPath("$.majorChoice").value(nullValue()));
+        chooseMajor(testId, "robotics").andExpect(status().isOk());
+        chooseMajor(testId, "security")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TEST_ALREADY_COMPLETED"));
+    }
+
+    @Test
+    @DisplayName("전공을 고른 뒤 답을 바꾸면 고른 전공을 지운다")
+    void changeAnswerAfterChoice() throws Exception {
+        String testId = closeTest();
+        chooseMajor(testId, "robotics").andExpect(status().isOk());
+        long security =
+                jdbcTemplate.queryForObject(
+                        "SELECT MIN(id) FROM test_questions WHERE test_id = ? AND major_id = 'security'",
+                        Long.class,
+                        testId);
+
+        // 같은 답을 다시 보내면 그대로 둔다.
+        answer(testId, security, 3).andExpect(jsonPath("$.majorChoice.chosen").value("robotics"));
+        answer(testId, security, 4)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.majorChoice.candidates", hasSize(3)))
+                .andExpect(jsonPath("$.majorChoice.chosen").value(nullValue()));
+    }
+
+    @Test
+    @DisplayName("1위가 뚜렷하거나 끝나지 않은 검사는 후보가 없고 전공을 고를 수 없다")
+    void noMajorChoice() throws Exception {
+        for (String testId : List.of(startTest(), finishedTest())) {
+            state(testId).andExpect(jsonPath("$.majorChoice").value(nullValue()));
+            chooseMajor(testId, "backend")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("MAJOR_CHOICE_NOT_ALLOWED"));
+        }
+    }
+
+    @Test
     @DisplayName("성향이 동점이면 사용자가 고른 타입으로 진행한다")
     void tie() throws Exception {
         String testId = startTest();
@@ -394,7 +463,9 @@ class TestApiTest {
                 "{\"questionId\": 1, \"answer\": 0}",
                 "{\"questionId\": 1, \"answer\": 6}",
                 "{\"questionId\": 1, \"answer\": 3, \"chosenType\": \"GENERAL\"}",
-                "{\"chosenType\": \"WRONG\"}"
+                "{\"chosenType\": \"WRONG\"}",
+                "{\"questionId\": 1, \"answer\": 3, \"chosenMajor\": \"backend\"}",
+                "{\"chosenType\": \"GENERAL\", \"chosenMajor\": \"backend\"}"
             })
     @DisplayName("요청 값이 잘못되면 400을 준다")
     void invalidRequest(String body) throws Exception {
@@ -430,6 +501,14 @@ class TestApiTest {
         String testId = startTest();
         answerAll(testId, GENERAL, 12);
         answerUntilFinished(testId, onlyMajor("backend"));
+        return testId;
+    }
+
+    /** 기능반 전공 점수가 모두 같게 끝난 검사. */
+    private String closeTest() throws Exception {
+        String testId = startTest();
+        answerAll(testId, SKILL, 12);
+        answerUntilFinished(testId, NEUTRAL);
         return testId;
     }
 
@@ -488,6 +567,10 @@ class TestApiTest {
 
     private ResultActions choose(String testId, String type) throws Exception {
         return send(testId, "{\"chosenType\": \"%s\"}".formatted(type));
+    }
+
+    private ResultActions chooseMajor(String testId, String majorId) throws Exception {
+        return send(testId, "{\"chosenMajor\": \"%s\"}".formatted(majorId));
     }
 
     private ResultActions send(String testId, String body) throws Exception {

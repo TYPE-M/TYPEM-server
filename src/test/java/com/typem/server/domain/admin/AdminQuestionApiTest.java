@@ -327,7 +327,8 @@ class AdminQuestionApiTest extends AdminApiTestSupport {
                                     "SELECT track FROM test_questions WHERE id = ?",
                                     String.class,
                                     id));
-            testService.answer(testId, new AnswerRequest(id, track == Track.GENERAL ? 5 : 1, null));
+            testService.answer(
+                    testId, new AnswerRequest(id, track == Track.GENERAL ? 5 : 1, null, null));
             entityManager.flush();
             entityManager.clear();
         }
