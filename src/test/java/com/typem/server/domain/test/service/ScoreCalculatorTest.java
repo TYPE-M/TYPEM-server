@@ -127,6 +127,69 @@ class ScoreCalculatorTest {
         assertThat(calculator.findRival(answers, "없는 전공")).isEmpty();
     }
 
+    @Test
+    @DisplayName("끝났을 때 상위 3개 중 1위와 20점 미만으로 차이 나는 전공을 1위와 함께 후보로 준다")
+    void findChoices() {
+        List<MajorAnswer> twoClose =
+                join(
+                        answers("a", 1, 5, 5, 5, 5, 5),
+                        answers("b", 2, 5, 5, 5, 5, 4),
+                        answers("c", 3, 3, 3, 3, 3, 3),
+                        answers("d", 4, 1, 1, 1, 1, 1));
+        List<MajorAnswer> allSame =
+                join(
+                        answers("a", 1, 3, 3, 3, 3, 3),
+                        answers("b", 2, 3, 3, 3, 3, 3),
+                        answers("c", 3, 3, 3, 3, 3, 3),
+                        answers("d", 4, 3, 3, 3, 3, 3));
+
+        assertThat(calculator.findChoices(twoClose))
+                .extracting(MajorScore::majorId)
+                .containsExactly("a", "b");
+        assertThat(calculator.findChoices(allSame))
+                .extracting(MajorScore::majorId)
+                .containsExactly("a", "b", "c");
+    }
+
+    @Test
+    @DisplayName("끝나지 않았거나 1위가 뚜렷하면 후보가 없다")
+    void noChoices() {
+        List<MajorAnswer> decisive =
+                join(
+                        answers("a", 1, 5, 5, 5, 5),
+                        answers("b", 2, 4, 4, 4, 4),
+                        answers("c", 3, 1, 1, 1, 1));
+        List<MajorAnswer> notFinished = join(answers("a", 1, 5, 5), answers("b", 2, 5, 5));
+
+        assertThat(calculator.findChoices(decisive)).isEmpty();
+        assertThat(calculator.findChoices(notFinished)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("고른 전공은 1위 점수 + 10으로 1위가 되고 나머지는 10씩 내려간다")
+    void rankResult() {
+        List<MajorAnswer> answers =
+                join(answers("a", 1, 4, 4), answers("b", 2, 3, 4), answers("c", 3, 1, 1));
+
+        assertThat(calculator.rankResult(answers, "b"))
+                .extracting(MajorScore::majorId)
+                .containsExactly("b", "a", "c");
+        assertThat(calculator.rankResult(answers, "b"))
+                .extracting(MajorScore::fit)
+                .containsExactly(85, 65, 0);
+        assertThat(calculator.rankResult(answers, null)).isEqualTo(calculator.rankScored(answers));
+    }
+
+    @Test
+    @DisplayName("고른 전공의 점수는 100을 넘지 않는다")
+    void rankResultMax() {
+        List<MajorAnswer> answers = join(answers("a", 1, 5, 5), answers("b", 2, 5, 5));
+
+        assertThat(calculator.rankResult(answers, "b"))
+                .extracting(MajorScore::fit)
+                .containsExactly(100, 90);
+    }
+
     private static List<TypeAnswer> typeAnswers(int general, int skill) {
         List<TypeAnswer> answers = new ArrayList<>();
         for (int i = 0; i < 6; i++) {

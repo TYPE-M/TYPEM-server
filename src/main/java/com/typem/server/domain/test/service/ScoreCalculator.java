@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 /** 검사 점수를 계산하고, 점수로 타입, 전공 순위, 종료 여부를 정한다. */
@@ -25,6 +26,11 @@ public class ScoreCalculator {
     private static final int MIN_SCORED_MAJORS = 3;
     private static final int DECISIVE_GAP = 20;
 
+    /** 사용자가 고른 전공은 1위 점수에 더하고, 나머지 전공은 뺀다. */
+    private static final int CHOICE_BONUS = 10;
+
+    private static final int MAX_FIT = 100;
+
     private static final Comparator<MajorScore> RANKING =
             Comparator.comparingInt(MajorScore::fit)
                     .thenComparingInt(MajorScore::topAnswers)
@@ -42,8 +48,12 @@ public class ScoreCalculator {
      * @param answered 답한 문항 수
      * @param topAnswers 5점을 준 문항 수
      */
-    public record MajorScore(
-            String majorId, int sortOrder, int fit, int answered, int topAnswers) {}
+    public record MajorScore(String majorId, int sortOrder, int fit, int answered, int topAnswers) {
+
+        private MajorScore withFit(int fit) {
+            return new MajorScore(majorId, sortOrder, fit, answered, topAnswers);
+        }
+    }
 
     /** 합계가 더 높은 타입을 준다. 동점이면 비어 있다. */
     public Optional<Track> decideTrack(List<TypeAnswer> answers) {
@@ -83,6 +93,39 @@ public class ScoreCalculator {
         }
         List<MajorScore> scores = rankScored(answers);
         return scores.size() >= MIN_SCORED_MAJORS && !isClose(scores.get(0), scores.get(1));
+    }
+
+    /** 세부 검사가 끝났는데 상위 전공의 점수가 1위와 비슷하면 1위와 그 전공들을 순위대로 준다. 고를 필요가 없으면 비어 있다. */
+    public List<MajorScore> findChoices(List<MajorAnswer> answers) {
+        if (!isFinished(answers)) {
+            return List.of();
+        }
+        List<MajorScore> top = rankScored(answers).stream().limit(TOP_MAJORS).toList();
+        List<MajorScore> close =
+                top.stream().filter(score -> isClose(top.getFirst(), score)).toList();
+        return close.size() > 1 ? close : List.of();
+    }
+
+    /**
+     * 결과에 쓸 최종 순위를 준다. 고른 전공을 1위로 올리고 나머지 전공과 점수 차이를 벌린다.
+     *
+     * @param chosenMajorId 사용자가 고른 전공. 고르지 않았으면 null이고 점수 순위를 그대로 준다.
+     */
+    public List<MajorScore> rankResult(List<MajorAnswer> answers, String chosenMajorId) {
+        List<MajorScore> ranking = rankScored(answers);
+        if (chosenMajorId == null) {
+            return ranking;
+        }
+        int chosenFit = Math.min(MAX_FIT, ranking.getFirst().fit() + CHOICE_BONUS);
+        return Stream.concat(
+                        ranking.stream()
+                                .filter(score -> score.majorId().equals(chosenMajorId))
+                                .map(score -> score.withFit(chosenFit)),
+                        ranking.stream()
+                                .filter(score -> !score.majorId().equals(chosenMajorId))
+                                .map(score ->
+                                        score.withFit(Math.max(0, score.fit() - CHOICE_BONUS))))
+                .toList();
     }
 
     /** 두 전공의 점수가 비슷해 더 물어봐야 하는지 확인한다. */
