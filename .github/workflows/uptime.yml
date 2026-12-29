@@ -5,6 +5,11 @@ on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+    inputs:
+      test:
+        description: Discord로 테스트 알림 보내기
+        type: boolean
+        default: false
 
 concurrency:
   group: uptime
@@ -49,6 +54,14 @@ jobs:
             exit 0
           fi
           jq -n --arg content "$message" '{content: $content}' |
+            curl -fsS -m 15 -H 'Content-Type: application/json' -d @- "$WEBHOOK"
+
+      - name: 테스트 알림
+        if: inputs.test
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          jq -n '{content: "🔔 테스트 알림입니다."}' |
             curl -fsS -m 15 -H 'Content-Type: application/json' -d @- "$WEBHOOK"
 
       # 다음 확인이 직전 결과를 알 수 있게 실패로 남긴다.
