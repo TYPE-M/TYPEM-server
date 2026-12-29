@@ -1,5 +1,6 @@
 package com.typem.server.domain.test.dto;
 
+import com.typem.server.domain.test.dto.TestState.MajorChoice;
 import com.typem.server.domain.test.dto.TestState.Progress;
 import com.typem.server.domain.test.dto.TestState.QuestionItem;
 import com.typem.server.domain.test.dto.TestState.TypeResult;
@@ -10,7 +11,8 @@ public record AnswerResponse(
         Progress progress,
         QuestionItem question,
         TypeResult typeResult,
-        boolean finished) {
+        boolean finished,
+        MajorChoice majorChoice) {
 
     public static AnswerResponse from(TestState state) {
         return new AnswerResponse(
@@ -18,6 +20,7 @@ public record AnswerResponse(
                 state.progress(),
                 state.question(),
                 state.typeResult(),
-                state.finished());
+                state.finished(),
+                state.majorChoice());
     }
 }

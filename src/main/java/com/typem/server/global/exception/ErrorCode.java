@@ -25,6 +25,7 @@ public enum ErrorCode {
     CONFLICT(HttpStatus.CONFLICT, "지금 상태에서는 처리할 수 없는 요청입니다."),
     TYPE_ANSWER_LOCKED(HttpStatus.CONFLICT, "세부 검사가 시작되어 성향 답을 바꿀 수 없습니다."),
     TYPE_CHOICE_NOT_ALLOWED(HttpStatus.CONFLICT, "성향 검사가 동점일 때만 타입을 고를 수 있습니다."),
+    MAJOR_CHOICE_NOT_ALLOWED(HttpStatus.CONFLICT, "점수가 비슷한 후보 전공만 고를 수 있습니다."),
     TEST_NOT_FINISHED(HttpStatus.CONFLICT, "아직 끝나지 않은 검사입니다."),
     TEST_ALREADY_COMPLETED(HttpStatus.CONFLICT, "결과가 나온 검사의 답은 바꿀 수 없습니다."),
     TYPE_QUESTION_LOCKED(HttpStatus.CONFLICT, "성향 문항은 비활성화하거나 삭제할 수 없습니다."),

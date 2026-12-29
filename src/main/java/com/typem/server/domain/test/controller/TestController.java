@@ -50,7 +50,8 @@ public class TestController {
             summary = "답 저장",
             description =
                     "questionId와 answer를 보낸다. 이미 답한 문항이면 답을 바꾼다."
-                            + " 성향 검사가 동점(type이 null)일 때만 chosenType을 보낸다.")
+                            + " 성향 검사가 동점(type이 null)일 때만 chosenType을 보낸다."
+                            + " majorChoice가 있으면 후보 중 하나를 chosenMajor로 보낸다. 고르지 않고 완료해도 된다.")
     @SecurityRequirements
     @PostMapping("/{testId}/answers")
     public AnswerResponse answer(

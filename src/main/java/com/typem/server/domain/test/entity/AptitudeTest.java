@@ -43,6 +43,10 @@ public class AptitudeTest extends BaseEntity {
     @Column(nullable = false)
     private boolean typeTie;
 
+    /** 상위 전공 점수가 비슷할 때 사용자가 고른 전공의 id. 고르지 않았으면 null이다. */
+    @Column(length = 30)
+    private String chosenMajorId;
+
     public static AptitudeTest create() {
         return new AptitudeTest();
     }
@@ -55,6 +59,15 @@ public class AptitudeTest extends BaseEntity {
     /** 동점이라 사용자가 고른 타입으로 세부 검사로 넘어간다. */
     public void chooseTrack(Track track) {
         startMajorPhase(track, true);
+    }
+
+    public void chooseMajor(String majorId) {
+        this.chosenMajorId = majorId;
+    }
+
+    /** 답이 바뀌면 후보도 달라질 수 있어 고른 전공을 지운다. */
+    public void clearChosenMajor() {
+        this.chosenMajorId = null;
     }
 
     private void startMajorPhase(Track track, boolean typeTie) {
