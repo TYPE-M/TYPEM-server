@@ -16,8 +16,9 @@ public class ReasonWriter {
 
     /**
      * @param answered 답한 세부 문항 전체
+     * @param chosen 점수가 비슷해 사용자가 직접 고른 전공이면 true
      */
-    public String write(Major top, List<TestQuestion> answered) {
+    public String write(Major top, List<TestQuestion> answered, boolean chosen) {
         String quotes =
                 answered.stream()
                         .filter(question -> question.getMajor().getId().equals(top.getId()))
@@ -26,6 +27,9 @@ public class ReasonWriter {
                         .limit(MAX_QUOTES)
                         .map(question -> "‘" + question.getText() + "’")
                         .collect(Collectors.joining(", "));
+        if (quotes.isEmpty() && chosen) {
+            return "점수가 비슷한 전공 중에서 직접 고른 전공은 %s입니다.".formatted(top.getName());
+        }
         if (quotes.isEmpty()) {
             return "뚜렷하게 끌린 분야는 없었지만 답변 중 점수가 가장 높았던 전공은 %s입니다.".formatted(top.getName());
         }

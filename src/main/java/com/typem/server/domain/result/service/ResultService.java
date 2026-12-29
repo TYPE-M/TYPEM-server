@@ -51,14 +51,19 @@ public class ResultService {
      */
     @Transactional(readOnly = true)
     public Optional<AiReasonRequest> findAiReason(String testId) {
-        if (resultRepository.existsByTestId(testId)) {
+        AptitudeTest test = testRepository.findById(testId).orElse(null);
+        if (test == null || resultRepository.existsByTestId(testId)) {
             return Optional.empty();
         }
         TestQuestions questions = findQuestions(testId);
         if (!scoreCalculator.isFinished(questions.majorAnswers())) {
             return Optional.empty();
         }
-        String topId = scoreCalculator.rankScored(questions.majorAnswers()).getFirst().majorId();
+        String topId =
+                scoreCalculator
+                        .rankResult(questions.majorAnswers(), test.getChosenMajorId())
+                        .getFirst()
+                        .majorId();
         return aiRequest(findMajors(questions).get(topId), questions);
     }
 
@@ -143,20 +148,23 @@ public class ResultService {
         Map<String, Major> majors = findMajors(questions);
 
         List<ResultScore> scores = new ArrayList<>();
-        for (MajorScore score : scoreCalculator.rankScored(questions.majorAnswers())) {
+        for (MajorScore score :
+                scoreCalculator.rankResult(questions.majorAnswers(), test.getChosenMajorId())) {
             scores.add(
                     new ResultScore(majors.get(score.majorId()), score.fit(), scores.size() + 1));
         }
-        return Result.create(
-                test, scores, writeReason(scores.getFirst().getMajor(), questions, draft));
+        Major top = scores.getFirst().getMajor();
+        boolean chosen = top.getId().equals(test.getChosenMajorId());
+        return Result.create(test, scores, writeReason(top, questions, draft, chosen));
     }
 
-    private String writeReason(Major top, TestQuestions questions, AiDraft<AiReasonRequest> draft) {
-        // AI를 기다리는 동안 답이 바뀌었으면 만들어 둔 이유를 버린다.
+    private String writeReason(
+            Major top, TestQuestions questions, AiDraft<AiReasonRequest> draft, boolean chosen) {
+        // AI를 기다리는 동안 답이나 고른 전공이 바뀌었으면 만들어 둔 이유를 버린다.
         if (draft != null && aiRequest(top, questions).filter(draft::matches).isPresent()) {
             return draft.text();
         }
-        return reasonWriter.write(top, questions.answeredMajorQuestions());
+        return reasonWriter.write(top, questions.answeredMajorQuestions(), chosen);
     }
 
     private static Optional<AiReasonRequest> aiRequest(Major top, TestQuestions questions) {
