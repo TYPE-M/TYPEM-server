@@ -1,9 +1,10 @@
 name: Uptime
 
-# 10분마다 사이트를 확인하고, 멈추거나 다시 살아나면 Discord로 알린다. (GitHub 사정에 따라 늦게 돌 수 있다)
+# 10분마다 사이트를 확인하고, 멈추거나 다시 살아나면 Discord로 알린다.
+# GitHub 예약은 늦거나 빠질 수 있어 평소 확인은 VM의 cron(scripts/watch-uptime.sh)이 하고, 여기서는 VM이 통째로 꺼진 것을 잡는다.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '7-59/10 * * * *'
   workflow_dispatch:
     inputs:
       test:
