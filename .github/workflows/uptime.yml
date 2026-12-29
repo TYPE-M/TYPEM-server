@@ -1,0 +1,57 @@
+name: Uptime
+
+# 10분마다 사이트를 확인하고, 멈추거나 다시 살아나면 Discord로 알린다. (GitHub 사정에 따라 늦게 돌 수 있다)
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 확인
+        id: check
+        run: |
+          status=0
+          scripts/check-uptime.sh > result.txt || status=$?
+          cat result.txt
+          echo "down=$status" >> "$GITHUB_OUTPUT"
+
+      # 같은 알림이 계속 오지 않게, 직전 확인과 결과가 달라졌을 때만 보낸다.
+      - name: Discord 알림
+        env:
+          DOWN: ${{ steps.check.outputs.down }}
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          before=$(gh run list -R "$GITHUB_REPOSITORY" --workflow uptime.yml --status completed --limit 1 --json conclusion --jq '.[0].conclusion // "success"')
+          if [[ $DOWN != 0 && $before != failure ]]; then
+            message=$(printf '🔴 TYPE:M 서버에 문제가 있어요.\n%s' "$(cat result.txt)")
+          elif [[ $DOWN == 0 && $before == failure ]]; then
+            message='🟢 TYPE:M 서버가 다시 정상이에요.'
+          else
+            exit 0
+          fi
+          if [[ -z $WEBHOOK ]]; then
+            echo "::warning::DISCORD_WEBHOOK_URL 시크릿이 없어 알림을 보내지 못했습니다."
+            exit 0
+          fi
+          jq -n --arg content "$message" '{content: $content}' |
+            curl -fsS -m 15 -H 'Content-Type: application/json' -d @- "$WEBHOOK"
+
+      # 다음 확인이 직전 결과를 알 수 있게 실패로 남긴다.
+      - name: 결과 남기기
+        if: steps.check.outputs.down != '0'
+        run: exit 1
